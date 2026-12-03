@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom'
 import { LocaleContext } from '../../lib/i18n'
 import { KeyboardNavigationProvider } from '../../contexts/keyboard-navigation-context'
@@ -41,9 +41,11 @@ vi.mock('../feed/feed-metrics-bar', () => ({
   FeedMetricsBar: ({ feed }: any) => <div data-testid="metrics-bar">{feed.name}</div>,
 }))
 
+const { mockApiPost } = vi.hoisted(() => ({ mockApiPost: vi.fn(() => Promise.resolve()) }))
 vi.mock('../../lib/fetcher', () => ({
   fetcher: vi.fn(),
   apiPatch: vi.fn(() => Promise.resolve()),
+  apiPost: mockApiPost,
 }))
 
 vi.mock('../../lib/markSeenWithQueue', () => ({
@@ -87,8 +89,11 @@ vi.mock('./swipeable-article-card', () => ({
 }))
 
 vi.mock('./article-card', () => ({
-  ArticleCard: ({ article }: { article: ArticleListItem }) => (
-    <div data-testid={`article-${article.id}`}>{article.title}</div>
+  ArticleCard: ({ article, onOpenOriginal }: { article: ArticleListItem; onOpenOriginal?: (id: number) => void }) => (
+    <div data-testid={`article-${article.id}`}>
+      <span>{article.title}</span>
+      <button onClick={() => onOpenOriginal?.(article.id)}>{`open-original-${article.id}`}</button>
+    </div>
   ),
 }))
 
@@ -265,6 +270,21 @@ describe('ArticleList', () => {
     renderArticleList()
     expect(screen.getByText('First Article')).toBeTruthy()
     expect(screen.getByText('Second Article')).toBeTruthy()
+  })
+
+  it('opening the source page records the article as read', () => {
+    swrInfiniteReturn = {
+      data: [{ articles: [makeArticle({ id: 7, title: 'Source Article' })], total: 1, has_more: false }],
+      error: undefined,
+      size: 1,
+      setSize: vi.fn(),
+      isLoading: false,
+      isValidating: false,
+      mutate: vi.fn(),
+    }
+    renderArticleList()
+    fireEvent.click(screen.getByText('open-original-7'))
+    expect(mockApiPost).toHaveBeenCalledWith('/api/articles/7/read')
   })
 
   it('shows mascot at end of feed', () => {
