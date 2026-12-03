@@ -26,6 +26,8 @@ Abgleich mit upstream einfach und lässt sich einzeln upstream anbieten.
 | Cmd-Klick auf die Quellseite zählt als „gelesen“ (`read_at`), wichtigstes Signal für „Für dich“ | #5 | – |
 | **„Für dich“-Sortierung als Standard** (Inbox, Feeds, Kategorien) mit Umschalter „For you / Newest“ und Begründung auf der Kachel | #6 | – |
 | **KI-Bewertung** neuer Artikel (0–10) gegen ein Interessenprofil, Settings → AI → „For you ranking“ | #7 | – |
+| Handy: Artikel per Wisch nach rechts schließen (folgt dem Finger), X unter der Statusleiste und 44 px groß, Zurück-Geste schließt nur den Artikel | #8 | – |
+| „You're all caught up“ antippen: Maskottchen-Sprung mit Funken, dann frische Liste von oben | #9 | – |
 
 **Regel fürs Schema:** keine Änderungen an Tabellen des Originals. Eigene
 Tabellen nur in Migrationen mit Präfix `9xxx` (z. B.
