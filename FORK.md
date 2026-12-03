@@ -23,9 +23,43 @@ Abgleich mit upstream einfach und lässt sich einzeln upstream anbieten.
 | Cmd/Ctrl/Mittelklick auf einen Artikel öffnet die Quellseite im neuen Tab (und markiert ihn gelesen) | `feat/cmd-click-source` | – |
 | Seitenleiste „Mark as read…": ungelesene Artikel älter als 1 / 5 Tage als gelesen markieren (offener Feed, offene Kategorie oder alle) | `feat/mark-read-older` | – |
 | Fix: Endlos-Scrollen übersprang ungelesene Artikel, wenn sie beim Scrollen als gelesen markiert wurden (Seiten jetzt gegen den Stand beim Öffnen, `as_of`) | `fix/unread-pagination` (#4) | geplant, Fehler steckt auch upstream |
+| Cmd-Klick auf die Quellseite zählt als „gelesen“ (`read_at`), wichtigstes Signal für „Für dich“ | #5 | – |
+| **„Für dich“-Sortierung als Standard** (Inbox, Feeds, Kategorien) mit Umschalter „For you / Newest“ und Begründung auf der Kachel | #6 | – |
+| **KI-Bewertung** neuer Artikel (0–10) gegen ein Interessenprofil, Settings → AI → „For you ranking“ | #7 | – |
 
-**Regel:** keine Änderungen am Datenbankschema im Fork. Upstream-Migrationen
-sind durchnummeriert; eigene würden beim nächsten Abgleich kollidieren.
+**Regel fürs Schema:** keine Änderungen an Tabellen des Originals. Eigene
+Tabellen nur in Migrationen mit Präfix `9xxx` (z. B.
+`migrations/9001_fork_article_relevance.sql`): Der Runner merkt sich jede
+Datei beim Namen, upstream nummeriert `0001…`, das kollidiert nie.
+
+## „Für dich“ – wie die Sortierung funktioniert
+
+Code: `server/relevance/` (`model.ts`, `rank.ts`, `ai.ts`, `cache.ts`).
+
+Punktzahl je Artikel (Gewichte oben in `rank.ts`):
+
+| Baustein | Gewicht | Quelle |
+|---|---|---|
+| Quelle | 0,7 × Feed-Gewicht | öffnet Patrick diesen Feed öfter als im Schnitt? (90 Tage, geglättet) |
+| Themen | 0,7 × Wort-Gewicht | Titelwörter, die öfter geöffnet werden, **als die Quelle allein erwarten lässt** |
+| Mehrfach-Quellen | 0,5 × ln(1 + andere Feeds mit derselben Story) | `article_similarities`, gedeckelt bei 4 |
+| KI | 1,0 × (Note − 5) / 2,5 | `article_relevance.ai_score` |
+| Alter | −0,3 pro Tag | |
+
+- Als „geöffnet“ zählen `read_at` (App oder Cmd-Klick), Like, Lesezeichen;
+  als „gesehen“ zählt `seen_at`.
+- Die Reihenfolge wird pro Liste einmal berechnet und am `as_of`-Stempel
+  zwischengespeichert, damit Seite 2 ff. nicht springen.
+- **KI-Job** alle 10 min (`RELEVANCE_SCHEDULE`): bis 60 neue ungelesene Artikel
+  der letzten 3 Tage, Pakete zu 20, günstigstes Modell des
+  Zusammenfassungs-Anbieters (Anthropic: Haiku 4.5; Override
+  `relevance.model`). Profil aus den letzten 150 geöffneten Überschriften,
+  wöchentlich neu, außer Patrick hat es bearbeitet. Sprache `relevance.language`
+  (Vorgabe `de`).
+- Kosten: erster Lauf am 03.12.2026 $0,022 für 67 Artikel inkl. Profil,
+  erwartet um $1–2 im Monat. Stand in Settings → AI.
+- Abschalten: Settings → AI → For you ranking → OFF (die lokalen Bausteine
+  sortieren weiter), oder oben in der Liste „Newest“.
 
 ## Image und Deploy
 
