@@ -23,7 +23,7 @@ import { FeedErrorBanner } from '../feed/feed-error-banner'
 import { Skeleton } from '../ui/skeleton'
 import { useKeyboardNavigationContext } from '../../contexts/keyboard-navigation-context'
 import { useKeyboardNavigation } from '../../hooks/use-keyboard-navigation'
-import { apiPatch } from '../../lib/fetcher'
+import { apiPatch, apiPost } from '../../lib/fetcher'
 import type { ArticleListItem, FeedWithCounts } from '../../../shared/types'
 import { cardLayoutStyles, type LayoutName, type CardColumns } from '../../data/layouts'
 
@@ -335,6 +335,14 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
     scheduleFlush()
   }, [scheduleFlush])
 
+  // Opening the source page (Cmd/Ctrl/middle-click) is a deliberate read, as
+  // strong a signal as opening the article in the app: record read_at too,
+  // not just seen_at. Falls back to the seen queue if the request fails.
+  const markOpenedOriginal = useCallback((articleId: number) => {
+    markRead(articleId)
+    apiPost(`/api/articles/${articleId}/read`).catch(() => {})
+  }, [markRead])
+
   // Stable ref so the observer callback always sees the latest markRead
   const markReadRef = useRef(markRead)
   markReadRef.current = markRead
@@ -523,7 +531,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
             layout,
             isFeatured: layout === 'magazine' && index === 0,
             onClick: handleOverlayOpen,
-            onOpenOriginal: markRead,
+            onOpenOriginal: markOpenedOriginal,
             ...displayConfig,
           }
           const isKbFocused = focusedItemId === String(article.id)
