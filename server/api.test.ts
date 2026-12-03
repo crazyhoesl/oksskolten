@@ -189,6 +189,45 @@ describe('POST /api/feeds/:id/mark-all-seen', () => {
   })
 })
 
+describe('POST /api/articles/mark-seen-older', () => {
+  it('marks unread articles older than the given days', async () => {
+    const feed = seedFeed()
+    seedArticle(feed.id) // published 2025-01-01
+    seedArticle(feed.id, { published_at: new Date().toISOString() })
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/articles/mark-seen-older',
+      payload: { days: 5 },
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().updated).toBe(1)
+  })
+
+  it('scopes to a feed', async () => {
+    const a = seedFeed({ url: 'https://a.com' })
+    const b = seedFeed({ url: 'https://b.com' })
+    seedArticle(a.id)
+    seedArticle(b.id)
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/articles/mark-seen-older',
+      payload: { days: 1, feed_id: a.id },
+    })
+    expect(res.json().updated).toBe(1)
+  })
+
+  it('rejects an invalid day count', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/articles/mark-seen-older',
+      payload: { days: 0 },
+    })
+    expect(res.statusCode).toBe(400)
+  })
+})
+
 // ==========================================================================
 // Articles
 // ==========================================================================

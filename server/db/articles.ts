@@ -282,6 +282,40 @@ export function markArticlesSeen(ids: number[]): { updated: number } {
   return { updated: result.changes }
 }
 
+/**
+ * Mark every unread article older than `days` as seen, optionally scoped to a
+ * feed or a category. Age is measured from published_at (fetched_at when the
+ * feed gave no date). Bookmarked and liked articles are marked too — seen only
+ * hides them from unread views, it never deletes anything.
+ */
+export function markSeenOlderThan(days: number, scope: { feedId?: number; categoryId?: number } = {}): { updated: number } {
+  const conditions = [
+    'seen_at IS NULL',
+    "julianday(COALESCE(published_at, fetched_at)) < julianday('now', @offset)",
+  ]
+  const params: Record<string, unknown> = { offset: `-${days} days` }
+  if (scope.feedId != null) {
+    conditions.push('feed_id = @feedId')
+    params.feedId = scope.feedId
+  }
+  if (scope.categoryId != null) {
+    conditions.push('category_id = @categoryId')
+    params.categoryId = scope.categoryId
+  }
+  const where = conditions.join(' AND ')
+  // Collect affected IDs before update for search sync
+  const affectedIds = allNamed<{ id: number }>(`SELECT id FROM active_articles WHERE ${where}`, params).map(r => r.id)
+  if (affectedIds.length === 0) return { updated: 0 }
+  // UPDATE goes through the base table (SQLite cannot write through a VIEW);
+  // the subquery reads active_articles, so purged rows stay untouched.
+  const result = runNamed(
+    `UPDATE articles SET seen_at = datetime('now') WHERE id IN (SELECT id FROM active_articles WHERE ${where})`,
+    params,
+  )
+  syncArticleFiltersToSearch(affectedIds.map(id => ({ id, is_unread: false })))
+  return { updated: result.changes }
+}
+
 export function markAllSeenByFeed(feedId: number): { updated: number } {
   // Collect affected IDs before update for search sync
   const affectedIds = (getDb().prepare(
