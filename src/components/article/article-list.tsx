@@ -25,6 +25,7 @@ import { useKeyboardNavigationContext } from '../../contexts/keyboard-navigation
 import { useKeyboardNavigation } from '../../hooks/use-keyboard-navigation'
 import { apiPatch, apiPost } from '../../lib/fetcher'
 import type { ArticleListItem, FeedWithCounts } from '../../../shared/types'
+import { SortToggle } from './sort-toggle'
 import { cardLayoutStyles, type LayoutName, type CardColumns } from '../../data/layouts'
 
 interface ArticlesResponse {
@@ -50,6 +51,8 @@ export interface ArticlesPageFilters {
   liked?: boolean
   read?: boolean
   noFloor?: boolean
+  /** fork: "For you" ranking */
+  sort?: 'relevance'
 }
 
 /** SWR infinite key for one page of the article list (null = no more pages). */
@@ -67,6 +70,7 @@ export function articlesPageKey(
   if (filters.liked) params.set('liked', '1')
   if (filters.read) params.set('read', '1')
   if (filters.noFloor) params.set('no_floor', '1')
+  if (filters.sort) params.set('sort', filters.sort)
   // Page against the list as it was when page 1 loaded: auto-mark-read
   // shrinks the unread set while scrolling, which made plain offsets skip
   // unread articles (the list ended early until a reload).
@@ -104,6 +108,10 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   const bookmarkedOnly = isBookmarks
   const likedOnly = isLikes
   const readOnly = isHistory
+  // fork: "For you" applies to the reading lists (Inbox, feeds, categories);
+  // bookmarks, likes and history keep their own order (when saved / read).
+  const canRankByRelevance = !bookmarkedOnly && !likedOnly && !readOnly
+  const rankByRelevance = canRankByRelevance && settings.sortMode === 'relevance'
   const { autoMarkRead, dateMode, indicatorStyle, layout, articleOpenMode, keyboardNavigation, keybindings } = settings
   const [overlayUrl, setOverlayUrl] = useState<string | null>(null)
   const [noFloor, setNoFloor] = useState(false)
@@ -120,7 +128,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   const { mutate: globalMutate } = useSWRConfig()
   const getKey = (pageIndex: number, previousPageData: ArticlesResponse | null) =>
     articlesPageKey(
-      { feedId, categoryId, unread: unreadOnly, bookmarked: bookmarkedOnly, liked: likedOnly, read: readOnly, noFloor },
+      { feedId, categoryId, unread: unreadOnly, bookmarked: bookmarkedOnly, liked: likedOnly, read: readOnly, noFloor, sort: rankByRelevance ? 'relevance' : undefined },
       pageIndex,
       previousPageData,
     )
@@ -459,6 +467,8 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
       {currentFeed && currentFeed.type !== 'clip' && settings.showFeedActivity === 'on' && (
         <FeedMetricsBar feed={currentFeed} />
       )}
+
+      {canRankByRelevance && <SortToggle value={settings.sortMode} onChange={settings.setSortMode} />}
 
       {isLoading && <ArticleListSkeleton layout={layout} cardColumns={settings.cardColumns} showThumbnails={displayConfig.showThumbnails} />}
 

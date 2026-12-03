@@ -77,7 +77,16 @@ export interface ArticleListItem {
   liked_at: string | null
   score?: number
   similar_count?: number
+  /** Why "For you" put the article where it is (only with sort=relevance) */
+  relevance_reasons?: RelevanceReason[]
 }
+
+/** One reason shown on a card in the "For you" ranking */
+export type RelevanceReason =
+  | { kind: 'ai'; text: string }
+  | { kind: 'topic'; word: string }
+  | { kind: 'sources'; count: number }
+  | { kind: 'feed' }
 
 export interface ArticleDetail extends ArticleListItem {
   full_text: string | null

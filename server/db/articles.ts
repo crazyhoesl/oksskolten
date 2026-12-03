@@ -5,6 +5,9 @@ import { syncArticleToSearch, deleteArticleFromSearch, deleteArticlesFromSearch,
 import { RETRY_MAX_ATTEMPTS, RETRY_BATCH_LIMIT } from '../fetcher/util.js'
 import { deleteArticleImages } from '../fetcher/article-images.js'
 import { logger } from '../logger.js'
+import { getInterestModel } from '../relevance/model.js'
+import { rankArticles, type RankCandidate } from '../relevance/rank.js'
+import { getRanking, putRanking } from '../relevance/cache.js'
 
 const log = logger.child('retention')
 
@@ -94,10 +97,13 @@ export function getArticles(opts: {
   bookmarked?: boolean
   liked?: boolean
   read?: boolean
-  sort?: 'score'
+  sort?: 'score' | 'relevance'
   limit: number
   offset: number
   smartFloor?: boolean
+  /** Snapshot id of the list (the route's as_of); with sort=relevance the
+   *  ranking is computed once per snapshot and later pages reuse it. */
+  snapshot?: string
   /** List snapshot (YYYY-MM-DD HH:MM:SS, UTC): articles fetched later are left
    *  out, and "unread" means unread at that moment. Keeps offset paging stable
    *  while the reader marks articles as seen. */
@@ -193,20 +199,56 @@ export function getArticles(opts: {
     ? 'a.score DESC, a.published_at DESC'
     : opts.liked ? 'a.liked_at DESC' : opts.read ? 'a.read_at DESC' : 'a.published_at DESC'
 
+  const totalWithoutFloor = baseWhere != null
+    ? getNamed<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM active_articles a ${baseWhere}`, params).cnt
+    : undefined
+
+  const listColumns = `a.id, a.feed_id, f.name AS feed_name,
+           a.title, a.url, a.published_at, a.lang, a.summary, a.excerpt, a.og_image, a.seen_at, a.read_at, a.bookmarked_at, a.liked_at,
+           a.score,
+           (SELECT COUNT(*) FROM article_similarities WHERE article_id = a.id) AS similar_count`
+
+  if (opts.sort === 'relevance') {
+    // Fork: "For you" ranking, computed in JS over the whole filtered set and
+    // cached per list snapshot so later pages cut from the same order.
+    const key = JSON.stringify({ where, params, snapshot: opts.snapshot ?? null })
+    let ranking = opts.snapshot ? getRanking(key) : undefined
+    if (!ranking) {
+      const candidates = allNamed<RankCandidate>(`
+        SELECT a.id, a.feed_id, a.title, a.published_at, a.fetched_at,
+               (SELECT COUNT(*) FROM article_similarities WHERE article_id = a.id) AS similar_count,
+               r.ai_score, r.ai_reason
+        FROM active_articles a
+        LEFT JOIN article_relevance r ON r.article_id = a.id
+        ${where}
+      `, params)
+      const ranked = rankArticles(candidates, getInterestModel())
+      ranking = { ids: ranked.map(r => r.id), reasons: new Map(ranked.map(r => [r.id, r.reasons])) }
+      if (opts.snapshot) putRanking(key, ranking)
+    }
+    const pageIds = ranking.ids.slice(Number(opts.offset), Number(opts.offset) + Number(opts.limit))
+    const rows = pageIds.length === 0 ? [] : allNamed<ArticleListItem>(`
+      SELECT ${listColumns}
+      FROM active_articles a
+      JOIN feeds f ON a.feed_id = f.id
+      WHERE a.id IN (${pageIds.map((_, i) => `@_id${i}`).join(',')})
+    `, Object.fromEntries(pageIds.map((id, i) => [`_id${i}`, id])))
+    const byId = new Map(rows.map(r => [r.id, r]))
+    const articles = pageIds
+      .map(id => byId.get(id))
+      .filter((a): a is ArticleListItem => a !== undefined)
+      .map(a => ({ ...a, relevance_reasons: ranking!.reasons.get(a.id) ?? [] }))
+    const total = ranking.ids.length
+    return { articles, total, ...(totalWithoutFloor != null && totalWithoutFloor > total ? { totalWithoutFloor } : {}) }
+  }
+
   const totalRow = getNamed<{ cnt: number }>(`
     SELECT COUNT(*) AS cnt FROM active_articles a ${where}
   `, params)
   const total = totalRow.cnt
 
-  const totalWithoutFloor = baseWhere != null
-    ? getNamed<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM active_articles a ${baseWhere}`, params).cnt
-    : undefined
-
   const articles = allNamed<ArticleListItem>(`
-    SELECT a.id, a.feed_id, f.name AS feed_name,
-           a.title, a.url, a.published_at, a.lang, a.summary, a.excerpt, a.og_image, a.seen_at, a.read_at, a.bookmarked_at, a.liked_at,
-           a.score,
-           (SELECT COUNT(*) FROM article_similarities WHERE article_id = a.id) AS similar_count
+    SELECT ${listColumns}
     FROM active_articles a
     JOIN feeds f ON a.feed_id = f.id
     ${where}

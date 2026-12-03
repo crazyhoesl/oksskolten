@@ -21,6 +21,11 @@ describe('articlesPageKey', () => {
     expect(params(key).get('feed_id')).toBe('4')
   })
 
+  it('asks for the For you ranking when set', () => {
+    expect(params(articlesPageKey({ unread: true, sort: 'relevance' }, 0, null)).get('sort')).toBe('relevance')
+    expect(params(articlesPageKey({ unread: true }, 0, null)).get('sort')).toBeNull()
+  })
+
   it('stops when the previous page had no more', () => {
     expect(articlesPageKey({}, 1, { has_more: false, as_of: '2026-12-03 09:00:00' })).toBeNull()
   })
