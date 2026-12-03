@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('./article-detail', () => ({
   ArticleDetail: ({ articleUrl }: { articleUrl: string }) => <div>{articleUrl}</div>,
@@ -46,6 +46,19 @@ describe('ArticleOverlay', () => {
     window.dispatchEvent(new PopStateEvent('popstate'))
     rerender(<ArticleOverlay articleUrl={null} onClose={onClose} />)
     expect(backSpy).not.toHaveBeenCalled()
+  })
+
+  it('a swipe to the right on the open article closes it (through the real dialog portal)', async () => {
+    const onClose = vi.fn()
+    render(<ArticleOverlay articleUrl="https://example.com/a" onClose={onClose} />)
+    const panel = await screen.findByRole('dialog')
+    panel.getBoundingClientRect = () => ({ width: 375 }) as DOMRect
+    const t = (x: number) => [{ identifier: 0, target: panel, clientX: x, clientY: 400 }] as unknown as Touch[]
+    panel.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: t(20), changedTouches: t(20) }))
+    panel.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: t(260), changedTouches: t(260) }))
+    expect(panel.style.transform).toBe('translateX(240px)')
+    panel.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: t(260) }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 
   it('the close button bar makes room for the iPhone status bar', () => {

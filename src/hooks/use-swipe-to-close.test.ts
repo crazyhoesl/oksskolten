@@ -28,7 +28,7 @@ describe('useSwipeToClose', () => {
     document.body.appendChild(panel)
     panel.getBoundingClientRect = () => ({ width: 300 }) as DOMRect
     onClose = vi.fn()
-    renderHook(() => useSwipeToClose({ current: panel }, onClose, true))
+    renderHook(() => useSwipeToClose(panel, onClose, true))
   })
 
   afterEach(() => {
@@ -85,6 +85,22 @@ describe('useSwipeToClose', () => {
     fire(panel, 'touchend', 50, 300)
     vi.advanceTimersByTime(250)
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('attaches once the element appears (portalled dialogs mount late)', () => {
+    const late = document.createElement('div')
+    late.getBoundingClientRect = () => ({ width: 300 }) as DOMRect
+    document.body.appendChild(late)
+    const close = vi.fn()
+    const { rerender } = renderHook(({ el }) => useSwipeToClose(el, close, true), { initialProps: { el: null as HTMLElement | null } })
+    rerender({ el: late })
+    fire(late, 'touchstart', 20, 300)
+    fire(late, 'touchmove', 200, 300)
+    vi.advanceTimersByTime(500)
+    fire(late, 'touchend', 200, 300)
+    vi.advanceTimersByTime(250)
+    expect(close).toHaveBeenCalled()
+    late.remove()
   })
 
   it('leaves content that scrolls sideways (code, tables) alone', () => {

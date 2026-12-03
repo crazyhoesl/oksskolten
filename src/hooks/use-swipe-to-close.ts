@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef } from 'react'
 
 /** How far (share of the panel width) a swipe must travel to close */
 const CLOSE_DISTANCE = 0.33
@@ -30,14 +30,17 @@ function startsInHorizontalScroller(target: EventTarget | null, root: HTMLElemen
  * While the panel is being dragged or dismissed it carries
  * `data-swipe="dragging" | "closing"`, so its own exit animation can be
  * switched off for a swipe close.
+ *
+ * Takes the element itself (from a callback ref / state), not a ref object:
+ * portalled dialogs mount their content one render later, after a plain ref
+ * would already have been read as null.
  */
-export function useSwipeToClose(ref: RefObject<HTMLElement | null>, onClose: () => void, enabled: boolean) {
+export function useSwipeToClose(el: HTMLElement | null, onClose: () => void, enabled: boolean) {
   // a ref, so a re-render of the parent mid-swipe does not reset the gesture
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
   useEffect(() => {
-    const el = ref.current
     if (!el || !enabled) return
 
     let start: { x: number; y: number; t: number } | null = null
@@ -108,5 +111,5 @@ export function useSwipeToClose(ref: RefObject<HTMLElement | null>, onClose: () 
       el.removeEventListener('touchcancel', onEnd)
       reset()
     }
-  }, [ref, enabled])
+  }, [el, enabled])
 }

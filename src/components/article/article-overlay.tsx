@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { Dialog, DialogPortal, DialogOverlay, DialogTitle } from '../ui/dialog'
@@ -43,16 +43,17 @@ function useOverlayHistory(open: boolean, onClose: () => void) {
 
 export function ArticleOverlay({ articleUrl, onClose }: ArticleOverlayProps) {
   const open = !!articleUrl
-  const panelRef = useRef<HTMLDivElement>(null)
+  // state, not a ref: the portal mounts the panel one render after `open`
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null)
   useOverlayHistory(open, onClose)
-  useSwipeToClose(panelRef, onClose, open)
+  useSwipeToClose(panel, onClose, open)
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogPortal>
         <DialogOverlay className="duration-300" />
         <DialogPrimitive.Content
-          ref={panelRef}
+          ref={setPanel}
           className="fixed inset-y-0 right-0 z-[70] w-full md:w-2/3 bg-bg shadow-2xl overflow-y-auto overscroll-contain data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right duration-300 data-[swipe=closing]:!animate-none"
           aria-describedby={undefined}
           data-keyboard-nav-passthrough=""
