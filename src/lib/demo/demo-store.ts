@@ -391,6 +391,25 @@ export const demoStore = {
     return { success: true }
   },
 
+  markSeenOlderThan(days: number, scope: { feedId?: number; categoryId?: number } = {}) {
+    const now = new Date().toISOString()
+    const cutoff = Date.now() - days * 86_400_000
+    const categoryFeedIds = scope.categoryId != null
+      ? new Set(feeds.filter(f => f.category_id === scope.categoryId).map(f => f.id))
+      : null
+    let updated = 0
+    articles.forEach(a => {
+      if (a.seen_at) return
+      if (scope.feedId != null && a.feed_id !== scope.feedId) return
+      if (categoryFeedIds && !categoryFeedIds.has(a.feed_id)) return
+      const published = a.published_at ? Date.parse(a.published_at) : NaN
+      if (!(published < cutoff)) return
+      a.seen_at = now
+      updated++
+    })
+    return { updated }
+  },
+
   markAllSeenByCategory(categoryId: number) {
     const now = new Date().toISOString()
     const feedIds = new Set(feeds.filter(f => f.category_id === categoryId).map(f => f.id))

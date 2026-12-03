@@ -19,6 +19,7 @@ import { ConfirmDialog } from '../ui/confirm-dialog'
 import { FeedContextMenu, MultiSelectContextMenu, CategoryContextMenu } from './feed-context-menu'
 import { SidebarMenu } from '../layout/sidebar-menu'
 import { SidebarNavItem } from '../layout/sidebar-nav-item'
+import { MarkOlderReadMenu } from './mark-older-read-menu'
 import { FeedListHeader } from './feed-list-header'
 import { SearchDialog } from '../ui/search-dialog'
 import { CommandPalette } from '../command-palette'
@@ -472,6 +473,16 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
 
         <nav className="flex-1 overflow-y-auto overscroll-contain py-2 px-2">
           <SidebarNavItem icon={Inbox} label={t('feeds.inbox')} selected={isInbox && selectedFeedId === null} onClick={() => { void navigate('/inbox'); onClose() }} badge={totalUnread > 0 ? <UnreadBadge count={totalUnread} /> : undefined} />
+
+          <MarkOlderReadMenu
+            scope={{
+              feedId: selectedFeedId ?? undefined,
+              feedName: selectedFeedId != null ? feeds.find(f => f.id === selectedFeedId)?.name : undefined,
+              categoryId: selectedCategoryId ?? undefined,
+              categoryName: selectedCategoryId != null ? categoriesData?.categories.find(c => c.id === selectedCategoryId)?.name : undefined,
+            }}
+            onDone={() => { void mutateFeeds(); void mutateCategories(); onMarkAllRead?.() }}
+          />
 
           <SidebarNavItem icon={Search} label={t('search.title')} onClick={() => setSearchOpen(true)} className="group/search">
             <kbd className="hidden md:inline-flex text-[11px] text-muted bg-hover px-1.5 py-1 rounded opacity-0 group-hover/search:opacity-100 transition-opacity items-center gap-0"><span className="w-2.5 h-3 inline-flex items-center justify-center"><Command className="w-2.5 h-2.5" /></span><span className="w-3 h-3 inline-flex items-center justify-center"><ArrowBigUp className="w-2.5 h-2.5" /></span><span className="w-3 h-3 inline-flex items-center justify-center leading-none">K</span></kbd>

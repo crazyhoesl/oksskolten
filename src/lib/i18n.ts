@@ -38,6 +38,12 @@ const dict = {
   'feeds.bookmarks': { ja: 'あとで読む', en: 'Read Later', zh: '稍后阅读'},
   'feeds.likes': { ja: 'いいね', en: 'Liked', zh: '已点赞'},
   'feeds.today': { ja: 'Today', en: 'Today', zh: '今天'},
+  'feeds.markOlderRead': { ja: '古い記事を既読にする…', en: 'Mark as read…', zh: '将旧文章标为已读…'},
+  'feeds.markOlderScopeAll': { ja: 'すべてのフィード', en: 'All feeds', zh: '所有订阅源'},
+  'feeds.markOlderScopeFeed': { ja: 'フィード: ${name}', en: 'Feed: ${name}', zh: '订阅源：${name}'},
+  'feeds.markOlderScopeCategory': { ja: 'カテゴリ: ${name}', en: 'Category: ${name}', zh: '分类：${name}'},
+  'feeds.markOlderOneDay': { ja: '1日より古い記事', en: 'Older than 1 day', zh: '早于 1 天'},
+  'feeds.markOlderDays': { ja: '${days}日より古い記事', en: 'Older than ${days} days', zh: '早于 ${days} 天'},
   'feeds.history': { ja: '読んだ記事', en: 'Read', zh: '已读'},
   'feeds.fetch': { ja: 'フェッチ', en: 'Fetch articles', zh: '获取文章'},
   'category.fetchAll': { ja: 'すべてフェッチ', en: 'Fetch all feeds', zh: '获取所有订阅源'},
@@ -848,6 +854,9 @@ const dict = {
   'about.buildDate': { ja: 'ビルド日時', en: 'Build Date', zh: '构建日期'},
 
   // Toast
+  'toast.markedOlderRead': { ja: '${count}件の記事を既読にしました', en: 'Marked ${count} articles as read', zh: '已将 ${count} 篇文章标为已读'},
+  'toast.nothingOlderToMark': { ja: '該当する未読記事はありません', en: 'No unread articles that old', zh: '没有符合条件的未读文章'},
+  'toast.markOlderFailed': { ja: '既読にできませんでした', en: 'Could not mark articles as read', zh: '无法标为已读'},
   'toast.fetchedArticles': { ja: '${name}: ${count}件の新しい記事を取得', en: '${name}: Fetched ${count} new articles', zh: '${name}：获取了 ${count} 篇新文章'},
   'toast.noNewArticles': { ja: '${name}: 新着なし', en: '${name}: No new articles', zh: '${name}：无新文章'},
   'toast.fetchError': { ja: '${name}: フェッチに失敗しました', en: '${name}: Fetch failed', zh: '${name}：获取失败'},

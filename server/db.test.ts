@@ -21,6 +21,7 @@ import {
   markArticleSeen,
   markArticlesSeen,
   markAllSeenByFeed,
+  markSeenOlderThan,
   recordArticleRead,
   markArticleBookmarked,
   getBookmarkCount,
@@ -374,6 +375,36 @@ describe('Articles', () => {
 
     const { articles } = getArticles({ feedId: feed.id, limit: 100, offset: 0 })
     expect(articles.every(a => a.seen_at !== null)).toBe(true)
+  })
+
+  it('markSeenOlderThan marks only unread articles older than the cutoff', () => {
+    const feed = seedFeed()
+    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString()
+    const fresh = seedArticle(feed.id, { url: 'https://example.com/fresh', published_at: daysAgo(0.5) })
+    const twoDays = seedArticle(feed.id, { url: 'https://example.com/two', published_at: daysAgo(2) })
+    const tenDays = seedArticle(feed.id, { url: 'https://example.com/ten', published_at: daysAgo(10) })
+
+    expect(markSeenOlderThan(5).updated).toBe(1)
+    const seen = () => new Map(getArticles({ feedId: feed.id, limit: 100, offset: 0 }).articles.map(a => [a.id, a.seen_at]))
+    expect(seen().get(tenDays)).not.toBeNull()
+    expect(seen().get(twoDays)).toBeNull()
+
+    expect(markSeenOlderThan(1).updated).toBe(1) // ten-day article is already seen
+    expect(seen().get(twoDays)).not.toBeNull()
+    expect(seen().get(fresh)).toBeNull()
+  })
+
+  it('markSeenOlderThan respects feed and category scope', () => {
+    const cat = createCategory('Scoped')
+    const inCat = seedFeed({ url: 'https://a.com', category_id: cat.id })
+    const other = seedFeed({ url: 'https://b.com' })
+    seedArticle(inCat.id, { url: 'https://a.com/1' })
+    seedArticle(other.id, { url: 'https://b.com/1' })
+    seedArticle(other.id, { url: 'https://b.com/2' })
+
+    expect(markSeenOlderThan(1, { categoryId: cat.id }).updated).toBe(1)
+    expect(markSeenOlderThan(1, { feedId: other.id }).updated).toBe(2)
+    expect(markSeenOlderThan(1).updated).toBe(0)
   })
 
   it('recordArticleRead sets read_at and seen_at', () => {

@@ -230,6 +230,12 @@ export async function demoApiPost(url: string, body?: unknown): Promise<unknown>
     return demoStore.markAllSeenByCategory(markAllSeenCat)
   }
 
+  // /api/articles/mark-seen-older
+  if (path === '/api/articles/mark-seen-older') {
+    const { days, feed_id, category_id } = asBody<{ days: number; feed_id?: number; category_id?: number }>(body)
+    return demoStore.markSeenOlderThan(days, { feedId: feed_id, categoryId: category_id })
+  }
+
   // /api/articles/:id/read
   const readId = extractId(path, /^\/api\/articles\/(\d+)\/read$/)
   if (readId != null) {

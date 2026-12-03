@@ -11,6 +11,7 @@ import {
   getArticlesByIds,
   markArticleSeen,
   markArticlesSeen,
+  markSeenOlderThan,
   recordArticleRead,
   markArticleBookmarked,
   markArticleLiked,
@@ -105,6 +106,11 @@ const BookmarkBody = z.object({ bookmarked: z.boolean({ message: 'bookmarked mus
 const LikeBody = z.object({ liked: z.boolean({ message: 'liked must be a boolean' }) })
 const BatchSeenBody = z.object({
   ids: z.array(z.number()).min(1, 'ids must be a non-empty array').max(MAX_BATCH_SEEN, `Maximum ${MAX_BATCH_SEEN} ids per request`),
+})
+const MarkSeenOlderBody = z.object({
+  days: z.number().int().min(1).max(3650),
+  feed_id: z.number().int().positive().optional(),
+  category_id: z.number().int().positive().optional(),
 })
 const StreamQuery = z.object({ stream: z.string().optional() })
 const FilenameParams = z.object({ filename: z.string() })
@@ -431,6 +437,17 @@ export async function articleRoutes(api: FastifyInstance): Promise<void> {
       const body = parseOrBadRequest(BatchSeenBody, request.body, reply)
       if (!body) return
       const result = markArticlesSeen(body.ids)
+      reply.send(result)
+    },
+  )
+
+  api.post(
+    '/api/articles/mark-seen-older',
+    { preHandler: [requireJson] },
+    async (request, reply) => {
+      const body = parseOrBadRequest(MarkSeenOlderBody, request.body, reply)
+      if (!body) return
+      const result = markSeenOlderThan(body.days, { feedId: body.feed_id, categoryId: body.category_id })
       reply.send(result)
     },
   )
