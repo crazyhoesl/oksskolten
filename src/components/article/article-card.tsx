@@ -19,6 +19,8 @@ interface ArticleCardProps extends ArticleDisplayConfig {
   layout?: LayoutName
   isFeatured?: boolean
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void
+  /** Called after Cmd/Ctrl/middle-click opened the source page in a new tab. */
+  onOpenOriginal?: (articleId: number) => void
 }
 
 function Thumbnail({ src, articleUrl, className }: { src: string | null; articleUrl: string; className?: string }) {
@@ -102,7 +104,12 @@ function LargeThumbnail({ src, articleUrl }: { src: string | null; articleUrl: s
   )
 }
 
-function useCardBase(article: ArticleListItem, dateMode: 'relative' | 'absolute', onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void) {
+function useCardBase(
+  article: ArticleListItem,
+  dateMode: 'relative' | 'absolute',
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void,
+  onOpenOriginal?: (articleId: number) => void,
+) {
   const navigate = useNavigate()
   const { t, locale } = useI18n()
   const isUnread = article.seen_at == null && !isReadInSession(article.id)
@@ -112,19 +119,31 @@ function useCardBase(article: ArticleListItem, dateMode: 'relative' | 'absolute'
     : formatDate(article.published_at, locale)
   const href = articleUrlToPath(article.url)
 
+  // Cmd/Ctrl/middle-click opens the source page in a new tab (instead of the
+  // in-app view), and counts as having read the article.
+  const openOriginal = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    window.open(article.url, '_blank', 'noopener,noreferrer')
+    onOpenOriginal?.(article.id)
+  }
+
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey) { openOriginal(e); return }
     if (onClick) { onClick(e); return }
-    if (e.metaKey || e.ctrlKey || e.button === 1) return
     e.preventDefault()
     void navigate(href)
   }
 
-  return { isUnread, domain, dateText, href, handleClick, originalUrl: article.url }
+  const handleAuxClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.button === 1) openOriginal(e)
+  }
+
+  return { isUnread, domain, dateText, href, handleClick, handleAuxClick, originalUrl: article.url }
 }
 
 /** List layout — classic single-column (current default) */
-function ListCard({ article, dateMode, indicatorStyle, showUnreadIndicator, showThumbnails, onClick }: ArticleCardProps) {
-  const { isUnread, domain, dateText, href, handleClick, originalUrl } = useCardBase(article, dateMode, onClick)
+function ListCard({ article, dateMode, indicatorStyle, showUnreadIndicator, showThumbnails, onClick, onOpenOriginal }: ArticleCardProps) {
+  const { isUnread, domain, dateText, href, handleClick, handleAuxClick, originalUrl } = useCardBase(article, dateMode, onClick, onOpenOriginal)
   const showIndicator = isUnread && showUnreadIndicator
 
   return (
@@ -132,6 +151,7 @@ function ListCard({ article, dateMode, indicatorStyle, showUnreadIndicator, show
       href={href}
       data-original-url={originalUrl}
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
       className={`article-card block w-full text-left border-b border-border py-3 px-4 md:px-6 transition-[background-color,transform,box-shadow,border-color] duration-100 hover:bg-hover hover:-translate-y-px hover:shadow-sm select-none no-underline text-inherit ${
         indicatorStyle === 'line'
           ? `border-l-2 transition-[border-color] duration-500 ${showIndicator ? 'border-l-accent' : 'border-l-transparent'}`
@@ -181,14 +201,15 @@ function ListCard({ article, dateMode, indicatorStyle, showUnreadIndicator, show
 }
 
 /** Card layout — image-forward grid card */
-function GridCard({ article, dateMode, showThumbnails, onClick }: ArticleCardProps) {
-  const { isUnread, domain, dateText, href, handleClick, originalUrl } = useCardBase(article, dateMode, onClick)
+function GridCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal }: ArticleCardProps) {
+  const { isUnread, domain, dateText, href, handleClick, handleAuxClick, originalUrl } = useCardBase(article, dateMode, onClick, onOpenOriginal)
 
   return (
     <a
       href={href}
       data-original-url={originalUrl}
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
       className="article-card block border border-border rounded-lg overflow-hidden transition-[background-color,transform,box-shadow] duration-100 hover:bg-hover hover:-translate-y-px hover:shadow-sm select-none no-underline text-inherit"
     >
       {showThumbnails && <LargeThumbnail src={article.og_image} articleUrl={article.url} />}
@@ -227,14 +248,15 @@ function GridCard({ article, dateMode, showThumbnails, onClick }: ArticleCardPro
 }
 
 /** Magazine layout — hero card (large) */
-function HeroCard({ article, dateMode, showThumbnails, onClick }: ArticleCardProps) {
-  const { isUnread, domain, dateText, href, handleClick, originalUrl } = useCardBase(article, dateMode, onClick)
+function HeroCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal }: ArticleCardProps) {
+  const { isUnread, domain, dateText, href, handleClick, handleAuxClick, originalUrl } = useCardBase(article, dateMode, onClick, onOpenOriginal)
 
   return (
     <a
       href={href}
       data-original-url={originalUrl}
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
       className="article-card block border border-border rounded-lg overflow-hidden transition-[background-color,transform,box-shadow] duration-100 hover:bg-hover hover:-translate-y-px hover:shadow-sm select-none no-underline text-inherit mb-4"
     >
       {showThumbnails && <LargeThumbnail src={article.og_image} articleUrl={article.url} />}
@@ -273,14 +295,15 @@ function HeroCard({ article, dateMode, showThumbnails, onClick }: ArticleCardPro
 }
 
 /** Magazine layout — small card (below hero) */
-function SmallCard({ article, dateMode, showThumbnails, onClick }: ArticleCardProps) {
-  const { isUnread, domain, dateText, href, handleClick, originalUrl } = useCardBase(article, dateMode, onClick)
+function SmallCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal }: ArticleCardProps) {
+  const { isUnread, domain, dateText, href, handleClick, handleAuxClick, originalUrl } = useCardBase(article, dateMode, onClick, onOpenOriginal)
 
   return (
     <a
       href={href}
       data-original-url={originalUrl}
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
       className="article-card flex gap-3 border-b border-border py-2 px-4 md:px-6 transition-[background-color,transform,box-shadow] duration-100 hover:bg-hover hover:-translate-y-px hover:shadow-sm select-none no-underline text-inherit"
     >
       {showThumbnails && <Thumbnail src={article.og_image} articleUrl={article.url} className="w-12 h-12" />}
@@ -319,8 +342,8 @@ function SmallCard({ article, dateMode, showThumbnails, onClick }: ArticleCardPr
 }
 
 /** Compact layout — title and date only */
-function CompactCard({ article, dateMode, indicatorStyle, showUnreadIndicator, onClick }: ArticleCardProps) {
-  const { isUnread, dateText, href, handleClick, originalUrl } = useCardBase(article, dateMode, onClick)
+function CompactCard({ article, dateMode, indicatorStyle, showUnreadIndicator, onClick, onOpenOriginal }: ArticleCardProps) {
+  const { isUnread, dateText, href, handleClick, handleAuxClick, originalUrl } = useCardBase(article, dateMode, onClick, onOpenOriginal)
   const showIndicator = isUnread && showUnreadIndicator
 
   return (
@@ -328,6 +351,7 @@ function CompactCard({ article, dateMode, indicatorStyle, showUnreadIndicator, o
       href={href}
       data-original-url={originalUrl}
       onClick={handleClick}
+      onAuxClick={handleAuxClick}
       className={`article-card block w-full text-left border-b border-border py-1.5 px-4 md:px-6 transition-[background-color,border-color] duration-100 hover:bg-hover select-none no-underline text-inherit ${
         indicatorStyle === 'line'
           ? `border-l-2 transition-[border-color] duration-500 ${showIndicator ? 'border-l-accent' : 'border-l-transparent'}`
