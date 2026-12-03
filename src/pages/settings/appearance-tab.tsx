@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useI18n } from '../../lib/i18n'
 import { highlightThemeFamilies } from '../../data/highlightThemes'
 import { articleFonts, FONT_SAMPLE_EN, FONT_SAMPLE_LOCALIZED, getSystemFontLabel } from '../../data/articleFonts'
-import { layouts, type LayoutName } from '../../data/layouts'
+import { layouts, CARD_COLUMN_VALUES, type LayoutName } from '../../data/layouts'
 import { PreviewCard } from '../../components/settings/preview-card'
 import { useAppLayout } from '../../app'
 import { Separator } from '@/components/ui/separator'
@@ -32,6 +32,7 @@ export function AppearanceTab() {
     highlightThemeOverride, setHighlightTheme,
     articleFont, setArticleFont,
     layout, setLayout,
+    cardColumns, setCardColumns,
     mascot, setMascot,
     autoMarkRead,
     customThemes, setCustomThemes,
@@ -145,6 +146,40 @@ export function AppearanceTab() {
             )
           })}
         </div>
+
+        {layout === 'card' && (
+          <div className="mt-5">
+            <p className="text-sm text-text mb-1">{t('settings.cardColumns')}</p>
+            <p className="text-xs text-muted mb-3">{t('settings.cardColumnsDesc')}</p>
+            <div className="flex gap-3">
+              {CARD_COLUMN_VALUES.map(cols => {
+                const c = isDark ? previewDark : previewLight
+                const n = Number(cols)
+                return (
+                  <PreviewCard
+                    key={cols}
+                    selected={cardColumns === cols}
+                    onClick={() => setCardColumns(cols)}
+                    label={t('settings.cardColumnsValue', { n: cols })}
+                    sizeClass="w-full md:w-[120px] h-[72px]"
+                    className="flex-1 md:flex-none"
+                  >
+                    <div style={{ background: c.bg }} className="w-full h-full px-2.5 py-2 overflow-hidden">
+                      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+                        {Array.from({ length: n * 2 }).map((_, i) => (
+                          <div key={i}>
+                            <div style={{ background: c.thumb }} className="w-full h-3 rounded-sm" />
+                            <div style={{ background: c.lineDark }} className="w-full h-1 rounded-full mt-0.5" />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </PreviewCard>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       <Separator />

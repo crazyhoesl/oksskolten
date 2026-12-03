@@ -970,6 +970,25 @@ describe('PATCH /api/settings/preferences', () => {
     expect(res.json()['translate.target_lang']).toBe('zh')
   })
 
+  it('accepts card columns 2 to 4 and rejects others', async () => {
+    const ok = await app.inject({
+      method: 'PATCH',
+      url: '/api/settings/preferences',
+      headers: json,
+      payload: { 'appearance.card_columns': '3' },
+    })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.json()['appearance.card_columns']).toBe('3')
+
+    const bad = await app.inject({
+      method: 'PATCH',
+      url: '/api/settings/preferences',
+      headers: json,
+      payload: { 'appearance.card_columns': '5' },
+    })
+    expect(bad.statusCode).toBe(400)
+  })
+
   it('returns 400 for invalid enum value', async () => {
     const res = await app.inject({
       method: 'PATCH',

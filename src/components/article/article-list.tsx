@@ -25,7 +25,7 @@ import { useKeyboardNavigationContext } from '../../contexts/keyboard-navigation
 import { useKeyboardNavigation } from '../../hooks/use-keyboard-navigation'
 import { apiPatch } from '../../lib/fetcher'
 import type { ArticleListItem, FeedWithCounts } from '../../../shared/types'
-import type { LayoutName } from '../../data/layouts'
+import { cardLayoutStyles, type LayoutName, type CardColumns } from '../../data/layouts'
 
 interface ArticlesResponse {
   articles: ArticleListItem[]
@@ -78,6 +78,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
     showThumbnails: settings.showThumbnails === 'on',
   }), [dateMode, indicatorStyle, settings.showUnreadIndicator, settings.showThumbnails])
   const isGridLayout = layout === 'card' || layout === 'magazine'
+  const cardStyles = layout === 'card' ? cardLayoutStyles(settings.cardColumns) : null
   const { t } = useI18n()
   const { progress, startFeedFetch } = useFetchProgressContext()
   const { mutate: globalMutate } = useSWRConfig()
@@ -406,7 +407,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   }, [feedId, categoryId, setFocusedItemId])
 
   return (
-    <main ref={listRef} className="max-w-2xl mx-auto" role={!isGridLayout ? 'listbox' : undefined}>
+    <main ref={listRef} className={cardStyles ? 'mx-auto' : 'max-w-2xl mx-auto'} style={cardStyles?.list} role={!isGridLayout ? 'listbox' : undefined}>
       {isTouchDevice && <PullToRefresh onRefresh={async () => {
         if (feedId) {
           const result = await startFeedFetch(feedId)
@@ -423,7 +424,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
         <FeedMetricsBar feed={currentFeed} />
       )}
 
-      {isLoading && <ArticleListSkeleton layout={layout} showThumbnails={displayConfig.showThumbnails} />}
+      {isLoading && <ArticleListSkeleton layout={layout} cardColumns={settings.cardColumns} showThumbnails={displayConfig.showThumbnails} />}
 
       {error && (
         <div className="text-center py-12">
@@ -475,7 +476,10 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
         )
       )}
 
-      <div className={isGridLayout ? 'grid grid-cols-1 md:grid-cols-2 gap-4 px-4 md:px-6' : ''}>
+      <div
+        className={cardStyles ? 'grid gap-4 px-4 md:px-6' : isGridLayout ? 'grid grid-cols-1 md:grid-cols-2 gap-4 px-4 md:px-6' : ''}
+        style={cardStyles?.grid}
+      >
         {articles.map((article, index) => {
           const isAutoRead = autoReadIds.has(article.id)
           const effectiveArticle = isAutoRead
@@ -523,7 +527,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
 
       {hasMore && (
         <div ref={sentinelCallbackRef} className="py-4">
-          {isValidating && <ArticleListSkeleton layout={layout} count={2} showThumbnails={displayConfig.showThumbnails} />}
+          {isValidating && <ArticleListSkeleton layout={layout} cardColumns={settings.cardColumns} count={2} showThumbnails={displayConfig.showThumbnails} />}
         </div>
       )}
 
@@ -564,7 +568,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   )
 })
 
-function ArticleListSkeleton({ layout = 'list', count = 3, showThumbnails = true }: { layout?: LayoutName; count?: number; showThumbnails?: boolean }) {
+function ArticleListSkeleton({ layout = 'list', cardColumns = '2', count = 3, showThumbnails = true }: { layout?: LayoutName; cardColumns?: CardColumns; count?: number; showThumbnails?: boolean }) {
   if (layout === 'compact') {
     return (
       <>
@@ -583,8 +587,8 @@ function ArticleListSkeleton({ layout = 'list', count = 3, showThumbnails = true
 
   if (layout === 'card') {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-4 md:px-6">
-        {Array.from({ length: count * 2 }).map((_, i) => (
+      <div className="grid gap-4 px-4 md:px-6" style={cardLayoutStyles(cardColumns).grid}>
+        {Array.from({ length: count * Number(cardColumns) }).map((_, i) => (
           <div key={i} className="border border-border rounded-lg overflow-hidden">
             {showThumbnails && <Skeleton className="w-full aspect-video" />}
             <div className="p-3 space-y-1.5">
