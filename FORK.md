@@ -22,6 +22,7 @@ Abgleich mit upstream einfach und lässt sich einzeln upstream anbieten.
 | Card-Ansicht: Spaltenzahl 2/3/4 einstellbar, Kacheln wachsen mit dem Fenster | `feat/card-columns` | – |
 | Cmd/Ctrl/Mittelklick auf einen Artikel öffnet die Quellseite im neuen Tab (und markiert ihn gelesen) | `feat/cmd-click-source` | – |
 | Seitenleiste „Mark as read…": ungelesene Artikel älter als 1 / 5 Tage als gelesen markieren (offener Feed, offene Kategorie oder alle) | `feat/mark-read-older` | – |
+| Fix: Endlos-Scrollen übersprang ungelesene Artikel, wenn sie beim Scrollen als gelesen markiert wurden (Seiten jetzt gegen den Stand beim Öffnen, `as_of`) | `fix/unread-pagination` (#4) | geplant, Fehler steckt auch upstream |
 
 **Regel:** keine Änderungen am Datenbankschema im Fork. Upstream-Migrationen
 sind durchnummeriert; eigene würden beim nächsten Abgleich kollidieren.
