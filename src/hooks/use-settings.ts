@@ -14,10 +14,11 @@ import { useCategoryUnreadOnly } from './use-category-unread-only'
 import { useHighlightTheme } from './use-highlight-theme'
 import { useArticleFont } from './use-article-font'
 import { useLayout } from './use-layout'
+import { useCardColumns } from './use-card-columns'
 import { useMascot, type MascotChoice } from './use-mascot'
 import { useKeyboardNavSetting } from './use-keyboard-nav-setting'
 import { useKeybindingsSetting } from './use-keybindings-setting'
-import type { LayoutName } from '../data/layouts'
+import type { LayoutName, CardColumns } from '../data/layouts'
 import type { Theme } from '../data/themes'
 import { fetcher, apiPatch, authHeaders } from '../lib/fetcher'
 
@@ -38,6 +39,7 @@ interface Prefs {
   'reading.article_open_mode': string | null
   'reading.category_unread_only': string | null
   'appearance.list_layout': string | null
+  'appearance.card_columns': string | null
   'appearance.mascot': string | null
   'reading.keyboard_navigation': string | null
   'reading.keybindings': string | null
@@ -76,6 +78,7 @@ export function useSettings() {
   const { articleOpenMode, setArticleOpenMode } = useArticleOpenMode()
   const { categoryUnreadOnly, setCategoryUnreadOnly } = useCategoryUnreadOnly()
   const { layout, setLayout } = useLayout()
+  const { cardColumns, setCardColumns } = useCardColumns()
   const { mascot, setMascot } = useMascot()
   const { keyboardNavigation, setKeyboardNavigation } = useKeyboardNavSetting()
   const { keybindings, setKeybindings } = useKeybindingsSetting()
@@ -125,6 +128,8 @@ export function useSettings() {
   categoryUnreadOnlyRef.current = categoryUnreadOnly
   const layoutRef = useRef(layout)
   layoutRef.current = layout
+  const cardColumnsRef = useRef(cardColumns)
+  cardColumnsRef.current = cardColumns
   const mascotRef = useRef(mascot)
   mascotRef.current = mascot
   const keyboardNavigationRef = useRef(keyboardNavigation)
@@ -163,6 +168,8 @@ export function useSettings() {
         validate: v => v === 'on' || v === 'off' },
       { key: 'appearance.list_layout', setter: setLayout, backfillRef: layoutRef,
         validate: v => v === 'list' || v === 'card' || v === 'magazine' || v === 'compact' },
+      { key: 'appearance.card_columns', setter: setCardColumns, backfillRef: cardColumnsRef,
+        validate: v => v === '2' || v === '3' || v === '4' },
       { key: 'appearance.mascot', setter: setMascot, backfillRef: mascotRef,
         validate: v => v === 'off' || v === 'dream-puff' || v === 'sleepy-giant' },
       { key: 'reading.keyboard_navigation', setter: setKeyboardNavigation, backfillRef: keyboardNavigationRef,
@@ -197,7 +204,7 @@ export function useSettings() {
     if (Object.keys(backfill).length > 0) {
       apiPatch('/api/settings/preferences', backfill).catch(() => {})
     }
-  }, [prefs, setTheme, setDateMode, setAutoMarkRead, setShowUnreadIndicator, setInternalLinks, setShowThumbnails, setShowFeedActivity, setChatPosition, setArticleOpenMode, setCategoryUnreadOnly, setLayout, setMascot, setHighlightTheme, setArticleFont, setKeyboardNavigation, setKeybindings])
+  }, [prefs, setTheme, setDateMode, setAutoMarkRead, setShowUnreadIndicator, setInternalLinks, setShowThumbnails, setShowFeedActivity, setChatPosition, setArticleOpenMode, setCategoryUnreadOnly, setLayout, setCardColumns, setMascot, setHighlightTheme, setArticleFont, setKeyboardNavigation, setKeybindings])
 
   // Hydrate custom themes from DB
   useEffect(() => {
@@ -311,6 +318,7 @@ export function useSettings() {
     syncedSetArticleOpenMode,
     syncedSetCategoryUnreadOnly,
     syncedSetLayout,
+    syncedSetCardColumns,
     syncedSetArticleFont,
     syncedSetMascot,
     syncedSetKeyboardNavigation,
@@ -343,6 +351,7 @@ export function useSettings() {
       syncedSetArticleOpenMode: make<ArticleOpenMode>('reading.article_open_mode', setArticleOpenMode),
       syncedSetCategoryUnreadOnly: make<'on' | 'off'>('reading.category_unread_only', setCategoryUnreadOnly),
       syncedSetLayout: make<LayoutName>('appearance.list_layout', setLayout),
+      syncedSetCardColumns: make<CardColumns>('appearance.card_columns', setCardColumns),
       syncedSetArticleFont: make<string>('appearance.font_family', setArticleFont),
       syncedSetMascot: make<MascotChoice>('appearance.mascot', setMascot),
       syncedSetKeyboardNavigation: make<'on' | 'off'>('reading.keyboard_navigation', setKeyboardNavigation),
@@ -364,7 +373,7 @@ export function useSettings() {
     }
     // scheduleSave and dirtyKeysRef are stable refs; remaining setters are useState/useCallback-stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setDateMode, setAutoMarkRead, setShowUnreadIndicator, setInternalLinks, setShowThumbnails, setShowFeedActivity, setChatPosition, setArticleOpenMode, setCategoryUnreadOnly, setLayout, setArticleFont, setMascot])
+  }, [setDateMode, setAutoMarkRead, setShowUnreadIndicator, setInternalLinks, setShowThumbnails, setShowFeedActivity, setChatPosition, setArticleOpenMode, setCategoryUnreadOnly, setLayout, setCardColumns, setArticleFont, setMascot])
 
   // Special: theme setter updates 2 keys + resets highlight
   const syncedSetTheme = useCallback((name: string) => {
@@ -425,6 +434,8 @@ export function useSettings() {
     setCategoryUnreadOnly: syncedSetCategoryUnreadOnly,
     layout,
     setLayout: syncedSetLayout,
+    cardColumns,
+    setCardColumns: syncedSetCardColumns,
     highlightTheme,
     highlightThemeOverride,
     setHighlightTheme: syncedSetHighlightTheme,
