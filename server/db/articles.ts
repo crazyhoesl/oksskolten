@@ -98,6 +98,10 @@ export function getArticles(opts: {
   limit: number
   offset: number
   smartFloor?: boolean
+  /** List snapshot (YYYY-MM-DD HH:MM:SS, UTC): articles fetched later are left
+   *  out, and "unread" means unread at that moment. Keeps offset paging stable
+   *  while the reader marks articles as seen. */
+  asOf?: string
 }): { articles: ArticleListItem[]; total: number; totalWithoutFloor?: number } {
   const conditions: string[] = []
   const params: Record<string, unknown> = {}
@@ -110,8 +114,16 @@ export function getArticles(opts: {
     conditions.push('a.category_id = @categoryId')
     params.categoryId = opts.categoryId
   }
+  // julianday() because timestamps come as "YYYY-MM-DD HH:MM:SS" and as ISO 8601
+  const unreadCondition = opts.asOf
+    ? '(a.seen_at IS NULL OR julianday(a.seen_at) >= julianday(@asOf))'
+    : 'a.seen_at IS NULL'
+  if (opts.asOf) {
+    conditions.push('julianday(a.fetched_at) <= julianday(@asOf)')
+    params.asOf = opts.asOf
+  }
   if (opts.unread) {
-    conditions.push('a.seen_at IS NULL')
+    conditions.push(unreadCondition)
   }
   if (opts.bookmarked) {
     conditions.push('a.bookmarked_at IS NOT NULL')
@@ -150,7 +162,7 @@ export function getArticles(opts: {
     // Candidate 3: oldest unread article's date
     const unreadRow = getNamed<{ floor: string | null }>(`
       SELECT MIN(a.published_at) AS floor FROM active_articles a
-      ${scopeWhere ? scopeWhere + ' AND' : 'WHERE'} a.seen_at IS NULL AND a.published_at IS NOT NULL
+      ${scopeWhere ? scopeWhere + ' AND' : 'WHERE'} ${unreadCondition} AND a.published_at IS NOT NULL
     `, params)
 
     // If fewer than SMART_FLOOR_MIN_ARTICLES exist, skip the floor entirely — show all
