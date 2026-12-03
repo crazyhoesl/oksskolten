@@ -6,6 +6,7 @@ import { extractDomain, articleUrlToPath } from '../../lib/url'
 import { formatDate, formatRelativeDate } from '../../lib/dateFormat'
 import type { ArticleListItem } from '../../../shared/types'
 import type { LayoutName } from '../../data/layouts'
+import { RelevanceLine } from './relevance-line'
 
 export interface ArticleDisplayConfig {
   dateMode: 'relative' | 'absolute'
@@ -193,6 +194,7 @@ function ListCard({ article, dateMode, indicatorStyle, showUnreadIndicator, show
             )}
             <span className="shrink-0">{dateText}</span>
           </div>
+          <RelevanceLine reasons={article.relevance_reasons} />
         </div>
         {showThumbnails && <Thumbnail src={article.og_image} articleUrl={article.url} />}
       </div>
@@ -242,6 +244,7 @@ function GridCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal }
           )}
           <span className="shrink-0">{dateText}</span>
         </div>
+        <RelevanceLine reasons={article.relevance_reasons} />
       </div>
     </a>
   )
@@ -289,6 +292,7 @@ function HeroCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal }
           )}
           <span>{dateText}</span>
         </div>
+        <RelevanceLine reasons={article.relevance_reasons} />
       </div>
     </a>
   )
@@ -336,6 +340,7 @@ function SmallCard({ article, dateMode, showThumbnails, onClick, onOpenOriginal 
           )}
           <span className="shrink-0">{dateText}</span>
         </div>
+        <RelevanceLine reasons={article.relevance_reasons} />
       </div>
     </a>
   )

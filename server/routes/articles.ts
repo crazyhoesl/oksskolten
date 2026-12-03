@@ -229,7 +229,7 @@ export async function articleRoutes(api: FastifyInstance): Promise<void> {
     const bookmarked = query.bookmarked === '1'
     const liked = query.liked === '1'
     const read = query.read === '1'
-    const sort = query.sort === 'score' ? 'score' as const : undefined
+    const sort = query.sort === 'score' ? 'score' as const : query.sort === 'relevance' ? 'relevance' as const : undefined
     const noFloor = query.no_floor === '1'
     // Snapshot time of the list: the first page behaves as always and returns
     // it, later pages send it back and are paged against the set as it was
@@ -238,7 +238,7 @@ export async function articleRoutes(api: FastifyInstance): Promise<void> {
 
     const isClipFeed = feedId != null && getClipFeed()?.id === feedId
     const smartFloor = !noFloor && !isClipFeed && !unread && !bookmarked && !liked && !read
-    const { articles, total, totalWithoutFloor } = getArticles({ feedId, categoryId, unread, bookmarked, liked, read, sort, limit, offset, smartFloor, asOf: query.as_of })
+    const { articles, total, totalWithoutFloor } = getArticles({ feedId, categoryId, unread, bookmarked, liked, read, sort, limit, offset, smartFloor, asOf: query.as_of, snapshot: asOf })
     const hasMore = offset + articles.length < total
 
     // When unread filter yields 0 results, return total article count (without unread filter)

@@ -232,6 +232,67 @@ describe('POST /api/articles/mark-seen-older', () => {
 // Articles
 // ==========================================================================
 
+describe('GET /api/articles?sort=relevance (For you)', () => {
+  const recent = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
+
+  async function seedHistory() {
+    // like a real reader: most articles scrolled past, a few opened —
+    // here 8 of 10 from "Uhren" and none of 40 from "Wetter"
+    const uhren = seedFeed({ name: 'Uhren', url: 'https://uhren.example' })
+    const wetter = seedFeed({ name: 'Wetter', url: 'https://wetter.example' })
+    const seen: number[] = []
+    for (let i = 0; i < 10; i++) {
+      const a = seedArticle(uhren.id, { url: `https://uhren.example/old/${i}`, title: `Rolex Modell ${i}`, published_at: recent(48 + i) })
+      if (i < 8) await app.inject({ method: 'POST', url: `/api/articles/${a}/read` })
+      else seen.push(a)
+    }
+    for (let i = 0; i < 40; i++) {
+      seen.push(seedArticle(wetter.id, { url: `https://wetter.example/old/${i}`, title: `Regen Prognose ${i}`, published_at: recent(48 + i) }))
+    }
+    await app.inject({ method: 'POST', url: '/api/articles/batch-seen', payload: { ids: seen } })
+    return { uhren, wetter }
+  }
+
+  it('puts likely interesting unread articles first and says why', async () => {
+    const { uhren, wetter } = await seedHistory()
+    const w = seedArticle(wetter.id, { url: 'https://wetter.example/new', title: 'Regen am Wochenende', published_at: recent(1) })
+    const u = seedArticle(uhren.id, { url: 'https://uhren.example/new', title: 'Neue Rolex vorgestellt', published_at: recent(2) })
+
+    const res = await app.inject({ method: 'GET', url: '/api/articles?unread=1&sort=relevance' })
+    expect(res.statusCode).toBe(200)
+    const body = res.json()
+    expect(body.articles.map((a: { id: number }) => a.id)).toEqual([u, w])
+    expect(body.articles[0].relevance_reasons).toEqual(expect.arrayContaining([{ kind: 'topic', word: 'rolex' }]))
+    expect(body.articles[0].relevance_reasons).toEqual(expect.arrayContaining([{ kind: 'feed' }]))
+    expect(body.articles[1].relevance_reasons).toEqual([])
+  })
+
+  it('later pages are cut from the ranking of page 1', async () => {
+    const feed = seedFeed()
+    for (let i = 0; i < 25; i++) seedArticle(feed.id, { url: `https://example.com/r/${i}`, published_at: recent(i) })
+    const p1 = (await app.inject({ method: 'GET', url: '/api/articles?unread=1&sort=relevance&limit=20' })).json()
+    // the reader scrolls past page 1 meanwhile (auto-mark-read)
+    await app.inject({ method: 'POST', url: '/api/articles/batch-seen', payload: { ids: p1.articles.map((a: { id: number }) => a.id) } })
+    const p2 = (await app.inject({
+      method: 'GET',
+      url: `/api/articles?unread=1&sort=relevance&limit=20&offset=20&as_of=${encodeURIComponent(p1.as_of)}`,
+    })).json()
+    const ids = [...p1.articles, ...p2.articles].map((a: { id: number }) => a.id)
+    expect(ids).toHaveLength(25)
+    expect(new Set(ids).size).toBe(25)
+    expect(p2.has_more).toBe(false)
+  })
+
+  it('newest order is unchanged without sort', async () => {
+    const feed = seedFeed()
+    const older = seedArticle(feed.id, { url: 'https://example.com/a', published_at: recent(5) })
+    const newer = seedArticle(feed.id, { url: 'https://example.com/b', published_at: recent(1) })
+    const body = (await app.inject({ method: 'GET', url: '/api/articles?unread=1' })).json()
+    expect(body.articles.map((a: { id: number }) => a.id)).toEqual([newer, older])
+    expect(body.articles[0].relevance_reasons).toBeUndefined()
+  })
+})
+
 describe('GET /api/articles — paging while articles get read', () => {
   // Regression: the Inbox (unread=1) is paged by offset. Scrolling marks the
   // articles above as seen, they leave the unread set, and the next page
