@@ -12,6 +12,7 @@ interface SwipeableArticleCardProps extends ArticleDisplayConfig {
   layout?: LayoutName
   isFeatured?: boolean
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void
+  onOpenOriginal?: (articleId: number) => void
 }
 
 const SWIPE_THRESHOLD = 80
@@ -26,6 +27,7 @@ export function SwipeableArticleCard({
   showUnreadIndicator,
   showThumbnails,
   onClick: onClickProp,
+  onOpenOriginal,
 }: SwipeableArticleCardProps) {
   const navigate = useNavigate()
   const x = useMotionValue(0)
@@ -46,7 +48,7 @@ export function SwipeableArticleCard({
   }
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    // Let browser handle Cmd+Click, Ctrl+Click natively (open in new tab)
+    // Cmd/Ctrl+Click never gets here: ArticleCard opens the source page itself
     if (e.metaKey || e.ctrlKey || e.button === 1) return
     e.preventDefault()
     // Only navigate if not dragging
@@ -86,6 +88,7 @@ export function SwipeableArticleCard({
           showUnreadIndicator={showUnreadIndicator}
           showThumbnails={showThumbnails}
           onClick={handleClick}
+          onOpenOriginal={onOpenOriginal}
         />
       </motion.div>
     </div>
