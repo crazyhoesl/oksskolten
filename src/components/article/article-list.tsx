@@ -18,7 +18,6 @@ import { ArticleOverlay } from './article-overlay'
 import { PullToRefresh } from '../layout/pull-to-refresh'
 import { useFetchProgressContext } from '../../contexts/fetch-progress-context'
 import { toast } from 'sonner'
-import { Mascot } from '../ui/mascot'
 import { FeedErrorBanner } from '../feed/feed-error-banner'
 import { Skeleton } from '../ui/skeleton'
 import { useKeyboardNavigationContext } from '../../contexts/keyboard-navigation-context'
@@ -26,6 +25,7 @@ import { useKeyboardNavigation } from '../../hooks/use-keyboard-navigation'
 import { apiPatch, apiPost } from '../../lib/fetcher'
 import type { ArticleListItem, FeedWithCounts } from '../../../shared/types'
 import { SortToggle } from './sort-toggle'
+import { CaughtUp } from './caught-up'
 import { cardLayoutStyles, type LayoutName, type CardColumns } from '../../data/layouts'
 
 interface ArticlesResponse {
@@ -351,6 +351,17 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
     apiPost(`/api/articles/${articleId}/read`).catch(() => {})
   }, [markRead])
 
+  // fork: tapping "You're all caught up" starts the list over — back to the
+  // top, a fresh first page (read articles leave unread views, new ones and
+  // a new "For you" ranking come in) and fresh unread counts in the sidebar.
+  const refreshFromTop = useCallback(async () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setAutoReadIds(new Set())
+    await setSize(1)
+    await mutate()
+    void globalMutate((key: unknown) => typeof key === 'string' && key.startsWith('/api/feeds'))
+  }, [setSize, mutate, globalMutate])
+
   // Stable ref so the observer callback always sees the latest markRead
   const markReadRef = useRef(markRead)
   markReadRef.current = markRead
@@ -596,12 +607,7 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
           style={{ minHeight: 'calc(100vh - var(--header-height))' }}
         >
           {settings.mascot !== 'off' && (
-            <>
-              <div>
-                <Mascot choice={settings.mascot} />
-              </div>
-              <p className="text-muted/40 text-xs mt-4 pb-4">{t('articles.allCaughtUp')}</p>
-            </>
+            <CaughtUp mascot={settings.mascot} onRefresh={refreshFromTop} />
           )}
         </div>
       )}
