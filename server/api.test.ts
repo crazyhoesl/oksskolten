@@ -232,6 +232,61 @@ describe('POST /api/articles/mark-seen-older', () => {
 // Articles
 // ==========================================================================
 
+describe('GET /api/articles — paging while articles get read', () => {
+  // Regression: the Inbox (unread=1) is paged by offset. Scrolling marks the
+  // articles above as seen, they leave the unread set, and the next page
+  // "offset 20" then skipped as many unread articles as had been read.
+  async function seedUnread(n: number) {
+    const feed = seedFeed()
+    for (let i = 0; i < n; i++) {
+      const day = String(1 + (i % 28)).padStart(2, '0')
+      seedArticle(feed.id, { published_at: `2026-11-${day}T${String(i % 24).padStart(2, '0')}:00:00Z` })
+    }
+  }
+
+  it('keeps later pages stable when earlier articles are marked seen', async () => {
+    await seedUnread(30)
+
+    const first = await app.inject({ method: 'GET', url: '/api/articles?unread=1&limit=20&offset=0' })
+    const page1 = first.json()
+    expect(page1.articles).toHaveLength(20)
+    expect(page1.as_of).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+
+    // the reader scrolls past page 1: auto-mark-read sends these ids
+    await app.inject({
+      method: 'POST',
+      url: '/api/articles/batch-seen',
+      payload: { ids: page1.articles.map((a: { id: number }) => a.id) },
+    })
+
+    const second = await app.inject({
+      method: 'GET',
+      url: `/api/articles?unread=1&limit=20&offset=20&as_of=${encodeURIComponent(page1.as_of)}`,
+    })
+    const page2 = second.json()
+    expect(page2.articles).toHaveLength(10)
+    expect(page2.has_more).toBe(false)
+    expect(page2.as_of).toBe(page1.as_of)
+    const ids = new Set([...page1.articles, ...page2.articles].map((a: { id: number }) => a.id))
+    expect(ids.size).toBe(30)
+  })
+
+  it('leaves out articles that were read before the snapshot', async () => {
+    await seedUnread(3)
+    const first = (await app.inject({ method: 'GET', url: '/api/articles?unread=1' })).json()
+    await app.inject({ method: 'POST', url: '/api/articles/batch-seen', payload: { ids: [first.articles[0].id] } })
+    // a snapshot taken after that read (timestamps have one-second resolution,
+    // so "later" is spelled out instead of waiting a second)
+    const later = (await app.inject({ method: 'GET', url: '/api/articles?unread=1&as_of=2999-01-01%2000:00:00' })).json()
+    expect(later.articles).toHaveLength(2)
+  })
+
+  it('rejects a malformed as_of', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/articles?unread=1&as_of=yesterday' })
+    expect(res.statusCode).toBe(400)
+  })
+})
+
 describe('GET /api/articles', () => {
   it('returns empty list when no articles', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/articles' })

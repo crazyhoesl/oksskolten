@@ -64,6 +64,7 @@ const ArticlesQuery = z.object({
   read: z.string().optional(),
   sort: z.string().optional(),
   no_floor: z.string().optional(),
+  as_of: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/, 'as_of must be YYYY-MM-DD HH:MM:SS').optional(),
   limit: coerceOptionalNumber,
   offset: coerceOptionalNumber,
 })
@@ -218,7 +219,8 @@ function formatUsage(result: AiTextResult) {
 
 export async function articleRoutes(api: FastifyInstance): Promise<void> {
   api.get('/api/articles', async (request, reply) => {
-    const query = ArticlesQuery.parse(request.query)
+    const query = parseOrBadRequest(ArticlesQuery, request.query, reply)
+    if (!query) return
     const limit = Math.min(Math.max(query.limit || DEFAULT_ARTICLE_LIMIT, 1), MAX_ARTICLE_LIMIT)
     const offset = Math.max(query.offset || 0, 0)
     const feedId = query.feed_id ?? undefined
@@ -229,10 +231,14 @@ export async function articleRoutes(api: FastifyInstance): Promise<void> {
     const read = query.read === '1'
     const sort = query.sort === 'score' ? 'score' as const : undefined
     const noFloor = query.no_floor === '1'
+    // Snapshot time of the list: the first page behaves as always and returns
+    // it, later pages send it back and are paged against the set as it was
+    // then (articles read while scrolling stay countable, new arrivals wait).
+    const asOf = query.as_of ?? (getDb().prepare("SELECT datetime('now') AS now").get() as { now: string }).now
 
     const isClipFeed = feedId != null && getClipFeed()?.id === feedId
     const smartFloor = !noFloor && !isClipFeed && !unread && !bookmarked && !liked && !read
-    const { articles, total, totalWithoutFloor } = getArticles({ feedId, categoryId, unread, bookmarked, liked, read, sort, limit, offset, smartFloor })
+    const { articles, total, totalWithoutFloor } = getArticles({ feedId, categoryId, unread, bookmarked, liked, read, sort, limit, offset, smartFloor, asOf: query.as_of })
     const hasMore = offset + articles.length < total
 
     // When unread filter yields 0 results, return total article count (without unread filter)
@@ -243,7 +249,7 @@ export async function articleRoutes(api: FastifyInstance): Promise<void> {
       totalAll = allResult.total
     }
 
-    reply.send({ articles, total, has_more: hasMore, ...(totalWithoutFloor != null ? { total_without_floor: totalWithoutFloor } : {}), ...(totalAll != null ? { total_all: totalAll } : {}) })
+    reply.send({ articles, total, has_more: hasMore, as_of: asOf, ...(totalWithoutFloor != null ? { total_without_floor: totalWithoutFloor } : {}), ...(totalAll != null ? { total_all: totalAll } : {}) })
   })
 
   api.get('/api/articles/search', async (request, reply) => {

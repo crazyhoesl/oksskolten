@@ -28,6 +28,8 @@ import type { ArticleListItem, FeedWithCounts } from '../../../shared/types'
 import { cardLayoutStyles, type LayoutName, type CardColumns } from '../../data/layouts'
 
 interface ArticlesResponse {
+  /** Snapshot time of the list, sent back with every later page */
+  as_of?: string
   articles: ArticleListItem[]
   total: number
   has_more: boolean
@@ -39,6 +41,40 @@ const PAGE_SIZE = 20
 
 /** How often (ms) to flush the batch of read article IDs to the server */
 const BATCH_FLUSH_INTERVAL = 1500
+
+export interface ArticlesPageFilters {
+  feedId?: number
+  categoryId?: number
+  unread?: boolean
+  bookmarked?: boolean
+  liked?: boolean
+  read?: boolean
+  noFloor?: boolean
+}
+
+/** SWR infinite key for one page of the article list (null = no more pages). */
+export function articlesPageKey(
+  filters: ArticlesPageFilters,
+  pageIndex: number,
+  previousPageData: Pick<ArticlesResponse, 'has_more' | 'as_of'> | null,
+): string | null {
+  if (previousPageData && !previousPageData.has_more) return null
+  const params = new URLSearchParams()
+  if (filters.feedId) params.set('feed_id', String(filters.feedId))
+  if (filters.categoryId) params.set('category_id', String(filters.categoryId))
+  if (filters.unread) params.set('unread', '1')
+  if (filters.bookmarked) params.set('bookmarked', '1')
+  if (filters.liked) params.set('liked', '1')
+  if (filters.read) params.set('read', '1')
+  if (filters.noFloor) params.set('no_floor', '1')
+  // Page against the list as it was when page 1 loaded: auto-mark-read
+  // shrinks the unread set while scrolling, which made plain offsets skip
+  // unread articles (the list ended early until a reload).
+  if (pageIndex > 0 && previousPageData?.as_of) params.set('as_of', previousPageData.as_of)
+  params.set('limit', String(PAGE_SIZE))
+  params.set('offset', String(pageIndex * PAGE_SIZE))
+  return `/api/articles?${params.toString()}`
+}
 
 export interface ArticleListHandle {
   revalidate: () => void
@@ -82,20 +118,12 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   const { t } = useI18n()
   const { progress, startFeedFetch } = useFetchProgressContext()
   const { mutate: globalMutate } = useSWRConfig()
-  const getKey = (pageIndex: number, previousPageData: ArticlesResponse | null) => {
-    if (previousPageData && !previousPageData.has_more) return null
-    const params = new URLSearchParams()
-    if (feedId) params.set('feed_id', String(feedId))
-    if (categoryId) params.set('category_id', String(categoryId))
-    if (unreadOnly) params.set('unread', '1')
-    if (bookmarkedOnly) params.set('bookmarked', '1')
-    if (likedOnly) params.set('liked', '1')
-    if (readOnly) params.set('read', '1')
-    if (noFloor) params.set('no_floor', '1')
-    params.set('limit', String(PAGE_SIZE))
-    params.set('offset', String(pageIndex * PAGE_SIZE))
-    return `/api/articles?${params.toString()}`
-  }
+  const getKey = (pageIndex: number, previousPageData: ArticlesResponse | null) =>
+    articlesPageKey(
+      { feedId, categoryId, unread: unreadOnly, bookmarked: bookmarkedOnly, liked: likedOnly, read: readOnly, noFloor },
+      pageIndex,
+      previousPageData,
+    )
 
   const { data, error, size, setSize, isLoading, isValidating, mutate } = useSWRInfinite<ArticlesResponse>(
     getKey,
