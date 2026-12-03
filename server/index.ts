@@ -7,6 +7,7 @@ import jwt from '@fastify/jwt'
 import rateLimit from '@fastify/rate-limit'
 import multipart from '@fastify/multipart'
 import cron, { type ScheduledTask } from 'node-cron'
+import { scorePendingArticles } from './relevance/ai.js'
 import { runMigrations, getSetting, upsertSetting, getOrCreateJwtSecret, ensureClipFeed, recalculateScores, purgeExpiredArticles, shrinkMemory } from './db.js'
 import { logger } from './logger.js'
 import { findProjectRoot } from './paths.js'
@@ -189,6 +190,19 @@ cronTasks.push(cron.schedule(SCORE_RECALC_SCHEDULE, async () => {
     }
   } catch (err) {
     log.error('[cron] Score recalculation error:', err)
+  }
+}))
+
+// --- For you: AI relevance rating (fork) ---
+// Rates new unread articles in small batches with the provider's cheapest
+// model. Quietly does nothing when switched off or no AI key is configured.
+const RELEVANCE_SCHEDULE = process.env.RELEVANCE_SCHEDULE || '*/10 * * * *'
+cronTasks.push(cron.schedule(RELEVANCE_SCHEDULE, async () => {
+  try {
+    const result = await scorePendingArticles()
+    if (result && result.batches > 0) log.info(`[cron] Relevance: rated ${result.rated} articles in ${result.batches} batches`)
+  } catch (err) {
+    log.error('[cron] Relevance rating error:', err)
   }
 }))
 

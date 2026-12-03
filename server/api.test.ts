@@ -232,6 +232,36 @@ describe('POST /api/articles/mark-seen-older', () => {
 // Articles
 // ==========================================================================
 
+describe('/api/relevance (For you AI rating)', () => {
+  it('reports status; without an AI key rating is unavailable', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/relevance' })
+    expect(res.statusCode).toBe(200)
+    const body = res.json()
+    expect(body.ai).toBe('on')
+    expect(body.available).toBe(false)
+    expect(body.profile_source).toBe('auto')
+    expect(body.usage.costUsd).toBe(0)
+  })
+
+  it('switches rating off and on', async () => {
+    const off = await app.inject({ method: 'PATCH', url: '/api/relevance', payload: { ai: 'off' } })
+    expect(off.json().ai).toBe('off')
+    const bad = await app.inject({ method: 'PATCH', url: '/api/relevance', payload: { ai: 'maybe' } })
+    expect(bad.statusCode).toBe(400)
+  })
+
+  it('saves the reader\'s own profile', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/relevance/profile', payload: { profile: '- Uhren\n- Meilen' } })
+    expect(res.json().profile).toBe('- Uhren\n- Meilen')
+    expect(res.json().profile_source).toBe('user')
+  })
+
+  it('run and regenerate refuse without a usable provider instead of calling one', async () => {
+    expect((await app.inject({ method: 'POST', url: '/api/relevance/run' })).statusCode).toBe(409)
+    expect((await app.inject({ method: 'POST', url: '/api/relevance/profile/regenerate' })).statusCode).toBe(409)
+  })
+})
+
 describe('GET /api/articles?sort=relevance (For you)', () => {
   const recent = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
 

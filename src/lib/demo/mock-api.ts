@@ -185,6 +185,11 @@ export async function demoFetcher(url: string): Promise<unknown> {
     return { loggedIn: false, error: 'not found' }
   }
 
+  // fork: For you AI rating status
+  if (path === '/api/relevance') {
+    return demoStore.getRelevanceStatus()
+  }
+
   // Translation service usage stats
   if (path === '/api/settings/deepl/usage') {
     return { monthlyChars: 128400, freeTierRemaining: 371600 }
@@ -228,6 +233,14 @@ export async function demoApiPost(url: string, body?: unknown): Promise<unknown>
   const markAllSeenCat = extractId(path, /^\/api\/categories\/(\d+)\/mark-all-seen$/)
   if (markAllSeenCat != null) {
     return demoStore.markAllSeenByCategory(markAllSeenCat)
+  }
+
+  // fork: For you profile
+  if (path === '/api/relevance/profile') {
+    return demoStore.updateRelevance({ profile: asBody<{ profile: string }>(body).profile })
+  }
+  if (path === '/api/relevance/profile/regenerate' || path === '/api/relevance/run') {
+    return demoStore.getRelevanceStatus()
   }
 
   // /api/articles/mark-seen-older
@@ -279,6 +292,11 @@ export async function demoApiPost(url: string, body?: unknown): Promise<unknown>
 // --- PATCH ---
 export async function demoApiPatch(url: string, body: unknown): Promise<unknown> {
   const { path } = parsePath(url)
+
+  // fork: For you AI rating on/off
+  if (path === '/api/relevance') {
+    return demoStore.updateRelevance({ ai: asBody<{ ai?: 'on' | 'off' }>(body).ai })
+  }
 
   // /api/feeds/:id
   const feedId = extractId(path, /^\/api\/feeds\/(\d+)$/)
