@@ -46,6 +46,12 @@ export function useSwipeDrawer(
   useEffect(() => {
     const onTouchStart = (e: TouchEvent) => {
       if (window.innerWidth >= MD_BREAKPOINT) return
+      // fork: a swipe inside an open dialog (the article overlay) belongs to
+      // the dialog — there it means "close", not "open the sidebar"
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) {
+        touchStart.current = null
+        return
+      }
       const touch = e.touches[0]
       touchStart.current = { x: touch.clientX, y: touch.clientY }
     }

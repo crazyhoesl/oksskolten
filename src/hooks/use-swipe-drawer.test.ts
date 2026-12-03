@@ -38,6 +38,24 @@ describe('useSwipeDrawer', () => {
     Object.defineProperty(window, 'innerWidth', { value: originalInnerWidth, writable: true, configurable: true })
   })
 
+  it('ignores a swipe that starts inside an open dialog (article overlay)', () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const inner = document.createElement('p')
+    dialog.appendChild(inner)
+    document.body.appendChild(dialog)
+    renderHook(() => useSwipeDrawer(false, setOpen))
+
+    inner.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true,
+      touches: [makeTouch({ clientX: 10, clientY: 300 })] as unknown as Touch[],
+    }))
+    fireTouchEnd(200, 300)
+
+    expect(setOpen).not.toHaveBeenCalled()
+    dialog.remove()
+  })
+
   it('pushes history state when drawer opens on mobile', () => {
     const pushSpy = vi.spyOn(history, 'pushState')
     renderHook(() => useSwipeDrawer(true, setOpen))
