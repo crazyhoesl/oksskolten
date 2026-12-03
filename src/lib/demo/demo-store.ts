@@ -391,6 +391,34 @@ export const demoStore = {
     return { success: true }
   },
 
+  // fork: "For you" AI rating — demo has no AI, so it shows a filled-in example
+  relevance: {
+    ai: 'on' as 'on' | 'off',
+    available: true,
+    provider: 'anthropic',
+    model: 'claude-haiku-4-5-20251001',
+    language: 'de',
+    profile: '- Programming languages: Go, Rust, Deno\n- Cloud infrastructure: Cloudflare, Kubernetes\n- Developer tooling and GitHub',
+    profile_source: 'auto' as 'auto' | 'user',
+    profile_at: new Date().toISOString(),
+    rated_total: 42,
+    pending: 0,
+    usage: { month: new Date().toISOString().slice(0, 7), inputTokens: 21000, outputTokens: 3800, articles: 42, costUsd: 0.04 },
+  },
+
+  getRelevanceStatus() {
+    return { ...this.relevance }
+  },
+
+  updateRelevance(patch: { ai?: 'on' | 'off'; profile?: string }) {
+    if (patch.ai) this.relevance.ai = patch.ai
+    if (patch.profile !== undefined) {
+      this.relevance.profile = patch.profile.trim()
+      this.relevance.profile_source = patch.profile.trim() ? 'user' : 'auto'
+    }
+    return this.getRelevanceStatus()
+  },
+
   markSeenOlderThan(days: number, scope: { feedId?: number; categoryId?: number } = {}) {
     const now = new Date().toISOString()
     const cutoff = Date.now() - days * 86_400_000
