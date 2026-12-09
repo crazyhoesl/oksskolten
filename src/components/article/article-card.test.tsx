@@ -91,6 +91,27 @@ describe('ArticleCard clicks', () => {
     expect(openSpy).not.toHaveBeenCalled()
   })
 
+  it.each<LayoutName>(['card', 'list', 'compact', 'magazine'])('the link points at the source page for the context menu (%s)', (layout) => {
+    const link = renderCard(layout)
+    expect(link.getAttribute('href')).toBe('https://example.com/post')
+  })
+
+  it('middle-click does not let the browser open the link a second time', () => {
+    const link = renderCard('card')
+    const event = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+    fireEvent(link, event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(openSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('a plain click does not follow the source link', () => {
+    const link = renderCard('card')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    fireEvent(link, event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(mockNavigate).toHaveBeenCalledWith('/example.com/post')
+  })
+
   it('a plain click without handler navigates in-app', () => {
     const link = renderCard('card')
     fireEvent.click(link)
