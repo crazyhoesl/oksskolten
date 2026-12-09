@@ -28,6 +28,8 @@ Abgleich mit upstream einfach und lässt sich einzeln upstream anbieten.
 | **KI-Bewertung** neuer Artikel (0–10) gegen ein Interessenprofil, Settings → AI → „For you ranking“ | #7 | – |
 | Handy: Artikel per Wisch nach rechts schließen (folgt dem Finger), X unter der Statusleiste und 44 px groß, Zurück-Geste schließt nur den Artikel | #8 | – |
 | „You're all caught up“ antippen: Maskottchen-Sprung mit Funken, dann frische Liste von oben | #9 | – |
+| Inbox: Zahl der ungelesenen Artikel oben im Header, gleiche Zahl wie in der Seitenleiste (fürs Handy) | #10 | – |
+| Artikel-Link zeigt auf die Quellseite: Rechtsklick → „In neuem Tab öffnen“, „Link kopieren“ und iOS-Vorschau führen zur Quelle, normaler Klick bleibt in der App (Kontextmenü markiert nicht gelesen) | #11 | – |
 
 **Regel fürs Schema:** keine Änderungen an Tabellen des Originals. Eigene
 Tabellen nur in Migrationen mit Präfix `9xxx` (z. B.
