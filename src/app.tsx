@@ -21,6 +21,8 @@ const HomePage = lazy(() => import('./pages/home-page').then(m => ({ default: m.
 import { AuthShell } from './lib/auth-shell'
 import { ErrorBoundary } from './components/auth/error-boundary'
 import { HintBanner } from './components/ui/hint-banner'
+import { inboxUnreadCount } from './lib/unread'
+import type { FeedWithCounts } from '../shared/types'
 import { Toaster } from 'sonner'
 import { FetchProgressProvider } from './contexts/fetch-progress-context'
 import { TooltipProvider } from './components/ui/tooltip'
@@ -131,7 +133,7 @@ function ArticleListPage() {
   const isLikes = location.pathname === '/likes'
   const isHistory = location.pathname === '/history'
   const isClips = location.pathname === '/clips'
-  const { data: feedsData } = useSWR<{ feeds: Array<{ id: number; name: string; type: string; category_id: number | null; category_name: string | null }>; clip_feed_id: number | null }>('/api/feeds', fetcher)
+  const { data: feedsData } = useSWR<{ feeds: FeedWithCounts[]; clip_feed_id: number | null }>('/api/feeds', fetcher)
   const { data: categoriesData } = useSWR<{ categories: Array<{ id: number; name: string }> }>('/api/categories', fetcher)
 
   const headerName = isHistory
@@ -150,12 +152,16 @@ function ArticleListPage() {
             ? categoriesData?.categories.find(c => c.id === Number(categoryId))?.name ?? null
             : null
 
+  // Same number as the Inbox badge in the sidebar, which phones don't see
+  const headerUnread = isInbox ? inboxUnreadCount(feedsData?.feeds) : null
+
   const articleListRef = useRef<ArticleListHandle>(null)
   const revalidateArticles = useCallback(() => articleListRef.current?.revalidate(), [])
 
   return (
     <PageLayout
       feedName={headerName}
+      unreadCount={headerUnread}
       feedListProps={{ onMarkAllRead: revalidateArticles, onArticleMoved: revalidateArticles }}
     >
       {isInbox && <HintBanner storageKey="hint-dismissed-inbox">{t('hint.inbox')}</HintBanner>}
