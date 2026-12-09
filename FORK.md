@@ -30,6 +30,7 @@ Abgleich mit upstream einfach und lässt sich einzeln upstream anbieten.
 | „You're all caught up“ antippen: Maskottchen-Sprung mit Funken, dann frische Liste von oben | #9 | – |
 | Inbox: Zahl der ungelesenen Artikel oben im Header, gleiche Zahl wie in der Seitenleiste (fürs Handy) | #10 | – |
 | Artikel-Link zeigt auf die Quellseite: Rechtsklick → „In neuem Tab öffnen“, „Link kopieren“ und iOS-Vorschau führen zur Quelle, normaler Klick bleibt in der App (Kontextmenü markiert nicht gelesen) | #11 | – |
+| App-Icon-Badge der installierten Web-App = Inbox-Ungelesen-Zahl; aktualisiert, solange die App offen ist (kein Push). Einschalten: Settings → General → „App icon badge“ (iOS fragt Mitteilungs-Erlaubnis ab) | #12 | – |
 
 **Regel fürs Schema:** keine Änderungen an Tabellen des Originals. Eigene
 Tabellen nur in Migrationen mit Präfix `9xxx` (z. B.
