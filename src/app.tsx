@@ -22,6 +22,7 @@ import { AuthShell } from './lib/auth-shell'
 import { ErrorBoundary } from './components/auth/error-boundary'
 import { HintBanner } from './components/ui/hint-banner'
 import { inboxUnreadCount } from './lib/unread'
+import { AppBadgeSync } from './hooks/use-app-badge'
 import type { FeedWithCounts } from '../shared/types'
 import { Toaster } from 'sonner'
 import { FetchProgressProvider } from './contexts/fetch-progress-context'
@@ -91,6 +92,7 @@ function AppLayout() {
     <LocaleContext.Provider value={localeCtx}>
       <TooltipProvider delayDuration={300}>
         <div className="min-h-screen bg-bg text-text">
+          <AppBadgeSync />
           <FetchProgressProvider>
             <KeyboardNavigationProvider>
               <Outlet context={{ settings, sidebarOpen, setSidebarOpen }} />

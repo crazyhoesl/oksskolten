@@ -376,6 +376,13 @@ const dict = {
   // Language
   'settings.language': { ja: '言語', en: 'Language', zh: '语言'},
   'settings.languageDesc': { ja: 'UIの表示言語', en: 'Display language for UI', zh: '界面显示语言'},
+  'settings.appBadge': { ja: 'アプリのバッジ', en: 'App icon badge', zh: '应用图标角标'},
+  'settings.appBadgeDesc': { ja: 'ホーム画面のアプリアイコンに Inbox の未読数を表示します。アプリを開いている間に更新され、新しい記事は次に開いたときに反映されます。通知は送信されません。', en: 'Shows the number of unread Inbox articles on the app icon. It updates while the app is open; new articles are counted the next time you open it. No notifications are sent.', zh: '在主屏幕的应用图标上显示收件箱的未读数。应用打开时更新，新文章会在下次打开时计入。不会发送任何通知。'},
+  'settings.appBadgeAllow': { ja: '許可する', en: 'Allow badge', zh: '允许'},
+  'settings.appBadgeAllowHint': { ja: 'iOS では通知の許可が必要です', en: 'iOS asks to allow notifications for this', zh: 'iOS 需要允许通知'},
+  'settings.appBadgeActive': { ja: '有効。オフにするには: iOS の設定 → 通知 → Oksskolten → バッジ', en: 'Active. To turn it off: iOS Settings → Notifications → Oksskolten → Badges', zh: '已启用。关闭方法：iOS 设置 → 通知 → Oksskolten → 标记'},
+  'settings.appBadgeDenied': { ja: 'ブロックされています。iOS の設定 → 通知 → Oksskolten で通知とバッジを許可してください', en: 'Blocked. Allow notifications and badges in iOS Settings → Notifications → Oksskolten', zh: '已被阻止。请在 iOS 设置 → 通知 → Oksskolten 中允许通知和标记'},
+  'settings.appBadgeUnsupported': { ja: 'インストールしたアプリでのみ使えます（iPhone: 共有 → ホーム画面に追加）', en: 'Only in the installed app (iPhone: Share → Add to Home Screen)', zh: '仅在已安装的应用中可用（iPhone：分享 → 添加到主屏幕）'},
   'settings.languageJa': { ja: '日本語', en: 'Japanese', zh: '日语' },
   'settings.languageEn': { ja: '英語', en: 'English', zh: '英语' },
   'settings.languageZh': { ja: '中国語', en: 'Chinese', zh: '简体中文' },
