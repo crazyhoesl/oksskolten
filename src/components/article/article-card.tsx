@@ -118,10 +118,15 @@ function useCardBase(
   const dateText = dateMode === 'relative'
     ? formatRelativeDate(article.published_at, locale, { justNow: t('date.justNow') })
     : formatDate(article.published_at, locale)
-  const href = articleUrlToPath(article.url)
+  const inAppPath = articleUrlToPath(article.url)
+  // The link points at the source page, so the browser's own "Open link in
+  // new tab", "Copy link" and long-press preview all lead there. A plain click
+  // is intercepted below and still opens the article inside the app.
+  const href = article.url
 
   // Cmd/Ctrl/middle-click opens the source page in a new tab (instead of the
-  // in-app view), and counts as having read the article.
+  // in-app view), and counts as having read the article. preventDefault keeps
+  // the browser from opening the same link a second time.
   const openOriginal = (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault()
     window.open(article.url, '_blank', 'noopener,noreferrer')
@@ -132,7 +137,7 @@ function useCardBase(
     if (e.metaKey || e.ctrlKey) { openOriginal(e); return }
     if (onClick) { onClick(e); return }
     e.preventDefault()
-    void navigate(href)
+    void navigate(inAppPath)
   }
 
   const handleAuxClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
