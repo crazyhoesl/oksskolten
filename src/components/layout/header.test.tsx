@@ -24,6 +24,25 @@ describe('Header', () => {
     expect(screen.queryByText('Tech News')).toBeNull()
   })
 
+  it('shows the unread count next to the feed name', () => {
+    render(<Header mode="list" feedName="Inbox" unreadCount={42} />)
+    const badge = screen.getByTestId('header-unread-count')
+    expect(badge.textContent).toBe('42')
+    expect(badge.getAttribute('aria-label')).toBe('42 unread')
+  })
+
+  it('hides the unread count when it is 0 or missing', () => {
+    const { rerender } = render(<Header mode="list" feedName="Inbox" unreadCount={0} />)
+    expect(screen.queryByTestId('header-unread-count')).toBeNull()
+    rerender(<Header mode="list" feedName="Inbox" />)
+    expect(screen.queryByTestId('header-unread-count')).toBeNull()
+  })
+
+  it('does not show a count without a feed name', () => {
+    render(<Header mode="list" unreadCount={5} />)
+    expect(screen.queryByTestId('header-unread-count')).toBeNull()
+  })
+
   it('calls onMenuClick when menu button is clicked', async () => {
     const onMenuClick = vi.fn()
     render(<Header mode="list" onMenuClick={onMenuClick} />)

@@ -9,6 +9,8 @@ interface PageLayoutProps {
   mode?: 'list' | 'detail'
   /** Feed name shown in header center (list mode) */
   feedName?: string | null
+  /** Unread count shown next to the feed name in the header */
+  unreadCount?: number | null
   /** Back button handler (detail mode) */
   onBack?: () => void
   /** Title shown in detail mode header */
@@ -21,7 +23,7 @@ interface PageLayoutProps {
   children: ReactNode
 }
 
-export function PageLayout({ mode = 'list', feedName, onBack, detailTitle, feedListProps, children }: PageLayoutProps) {
+export function PageLayout({ mode = 'list', feedName, unreadCount, onBack, detailTitle, feedListProps, children }: PageLayoutProps) {
   const { sidebarOpen: drawerOpen, setSidebarOpen: setDrawerOpen } = useAppLayout()
 
   const [isScrolled, setIsScrolled] = useState(false)
@@ -51,7 +53,7 @@ export function PageLayout({ mode = 'list', feedName, onBack, detailTitle, feedL
         {mode === 'detail' ? (
           <Header mode="detail" onBack={onBack} detailTitle={detailTitle} isScrolled={isScrolled} sidebarOpen={drawerOpen} />
         ) : (
-          <Header mode="list" onMenuClick={() => setDrawerOpen(true)} feedName={feedName} isScrolled={isScrolled} sidebarOpen={drawerOpen} />
+          <Header mode="list" onMenuClick={() => setDrawerOpen(true)} feedName={feedName} unreadCount={unreadCount} isScrolled={isScrolled} sidebarOpen={drawerOpen} />
         )}
         <div ref={sentinelRef} className="h-0" />
         {children}

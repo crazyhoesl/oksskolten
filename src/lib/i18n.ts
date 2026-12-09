@@ -12,6 +12,7 @@ const dict = {
   'header.modeDark': { ja: 'ダークモード', en: 'Dark', zh: '深色'},
   'header.modeLight': { ja: 'ライトモード', en: 'Light', zh: '浅色'},
   'header.title': { ja: APP_NAME, en: APP_NAME, zh: APP_NAME },
+  'header.unreadCount': { ja: '未読 ${count} 件', en: '${count} unread', zh: '${count} 篇未读'},
 
   // FeedList
   'feeds.title': { ja: 'フィード', en: 'Feeds', zh: '订阅源'},

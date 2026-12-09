@@ -6,13 +6,15 @@ interface HeaderProps {
   onMenuClick?: () => void
   onBack?: () => void
   feedName?: string | null
+  /** Unread count shown as a badge next to the feed name (list mode, hidden when 0) */
+  unreadCount?: number | null
   /** Title shown centered in detail mode header */
   detailTitle?: string | null
   isScrolled?: boolean
   sidebarOpen?: boolean
 }
 
-export function Header({ mode, onMenuClick, onBack, feedName, detailTitle, isScrolled, sidebarOpen }: HeaderProps) {
+export function Header({ mode, onMenuClick, onBack, feedName, unreadCount, detailTitle, isScrolled, sidebarOpen }: HeaderProps) {
   const { t } = useI18n()
 
   return (
@@ -39,10 +41,20 @@ export function Header({ mode, onMenuClick, onBack, feedName, detailTitle, isScr
               <path d="M3 5h14M3 10h14M3 15h14" />
             </svg>
           </IconButton>
-          <div className="flex-1 flex justify-center">
+          <div className="flex-1 flex justify-center items-center min-w-0">
             {feedName && (
-              <span className="text-[15px] font-semibold text-text">
+              <span className="text-[15px] font-semibold text-text truncate">
                 {feedName}
+              </span>
+            )}
+            {feedName && unreadCount != null && unreadCount > 0 && (
+              <span
+                data-testid="header-unread-count"
+                aria-label={t('header.unreadCount', { count: String(unreadCount) })}
+                className="text-[12px] text-accent rounded-full px-2 leading-relaxed ml-2 shrink-0 tabular-nums"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--color-accent) 15%, transparent)' }}
+              >
+                {unreadCount}
               </span>
             )}
           </div>

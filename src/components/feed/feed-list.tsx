@@ -26,6 +26,7 @@ import { CommandPalette } from '../command-palette'
 import { useGlobalShortcuts } from '../../hooks/use-global-shortcuts'
 import { useAppLayout } from '../../app'
 import { extractDomain } from '../../lib/url'
+import { inboxUnreadCount } from '../../lib/unread'
 import type { FeedWithCounts, Category } from '../../../shared/types'
 
 function isFeedInactive(feed: FeedWithCounts): boolean {
@@ -213,7 +214,7 @@ export function FeedList({ isOpen, onClose, onBackdropClose, onCollapse, onMarkA
   const { settings } = useAppLayout()
   const showFeedActivity = settings.showFeedActivity
 
-  const totalUnread = feeds.reduce((sum, f) => sum + (f.disabled || f.type === 'clip' ? 0 : f.unread_count), 0)
+  const totalUnread = inboxUnreadCount(feeds)
 
   function selectFeed(id: number | null) {
     if (id) {
