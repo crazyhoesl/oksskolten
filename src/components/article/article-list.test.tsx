@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Outlet } from 'react-router-dom'
 import { LocaleContext } from '../../lib/i18n'
 import { KeyboardNavigationProvider } from '../../contexts/keyboard-navigation-context'
@@ -120,6 +120,8 @@ vi.mock('sonner', () => ({
 }))
 
 import { ArticleList } from './article-list'
+import { markSeenOnServer } from '../../lib/markSeenWithQueue'
+import { trackRead } from '../../lib/readTracker'
 
 function makeArticle(overrides: Partial<ArticleListItem> = {}): ArticleListItem {
   return {
@@ -190,11 +192,70 @@ function renderArticleList(initialPath = '/inbox') {
   )
 }
 
+function setScrollY(y: number) {
+  Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true })
+}
+
+type CapturedObserver = { callback: IntersectionObserverCallback; nodes: Element[] }
+
+/** IntersectionObserver stub that remembers what each instance observes */
+function captureObservers(): CapturedObserver[] {
+  const instances: CapturedObserver[] = []
+  vi.stubGlobal('IntersectionObserver', class {
+    callback: IntersectionObserverCallback
+    nodes: Element[] = []
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback
+      instances.push(this)
+    }
+    observe = (node: Element) => { this.nodes.push(node) }
+    unobserve = vi.fn()
+    disconnect = vi.fn()
+  })
+  return instances
+}
+
+/** Pretend the end-of-list block scrolled into view */
+function showListEnd(instances: CapturedObserver[]) {
+  const end = screen.getByTestId('list-end')
+  const io = instances.find(i => i.nodes.includes(end))
+  if (!io) throw new Error('list end is not observed')
+  act(() => {
+    io.callback([{ target: end, isIntersecting: true, intersectionRatio: 1 } as unknown as IntersectionObserverEntry], io as unknown as IntersectionObserver)
+  })
+}
+
+function endOfListData(mutate = vi.fn(() => Promise.resolve())) {
+  return {
+    data: [{
+      articles: [
+        makeArticle({ id: 1, title: 'Unread one', seen_at: null }),
+        makeArticle({ id: 2, title: 'Unread two', seen_at: null }),
+        makeArticle({ id: 3, title: 'Already seen', seen_at: '2026-01-01' }),
+      ],
+      total: 3,
+      has_more: false,
+    }],
+    error: undefined,
+    size: 1,
+    setSize: vi.fn(() => Promise.resolve()),
+    isLoading: false,
+    isValidating: false,
+    mutate,
+  }
+}
+
+function unreadFlags() {
+  return [1, 2, 3].map(id => document.querySelector(`[data-article-id="${id}"]`)?.getAttribute('data-article-unread'))
+}
+
 describe('ArticleList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     swrFeedsData = undefined
     mockSettings.autoMarkRead = 'off' as any
+    delete (mockSettings as any).mascot
+    setScrollY(0)
     // Stub IntersectionObserver for tests that enable autoMarkRead
     vi.stubGlobal('IntersectionObserver', class {
       constructor() {}
@@ -301,6 +362,77 @@ describe('ArticleList', () => {
     renderArticleList()
     expect(screen.getByTestId('mascot')).toBeTruthy()
     expect(screen.getByText("You're all caught up!")).toBeTruthy()
+  })
+
+  it('puts "all caught up" right after the last article, without the full-screen spacer', () => {
+    mockSettings.autoMarkRead = 'on' as any
+    swrInfiniteReturn = endOfListData()
+    renderArticleList()
+    const end = screen.getByTestId('list-end')
+    expect(end.style.minHeight).toBe('')
+    expect(screen.queryByTestId('list-end-spacer')).toBeNull()
+    expect(end.previousElementSibling?.querySelector('[data-article-id="3"]')).toBeTruthy()
+  })
+
+  it('keeps the scroll spacer when the mascot is turned off', () => {
+    mockSettings.autoMarkRead = 'on' as any
+    ;(mockSettings as any).mascot = 'off'
+    swrInfiniteReturn = endOfListData()
+    renderArticleList()
+    expect(screen.getByTestId('list-end-spacer').style.minHeight).toContain('100vh')
+    expect(screen.queryByTestId('list-end')).toBeNull()
+    expect(screen.queryByTestId('mascot')).toBeNull()
+  })
+
+  it('scrolling down to the end marks the remaining unread articles as read', () => {
+    mockSettings.autoMarkRead = 'on' as any
+    const observers = captureObservers()
+    swrInfiniteReturn = endOfListData()
+    renderArticleList()
+    expect(unreadFlags()).toEqual(['1', '1', '0'])
+
+    setScrollY(400)
+    showListEnd(observers)
+
+    expect(unreadFlags()).toEqual(['0', '0', '0'])
+    expect(vi.mocked(trackRead).mock.calls.map(c => c[0]).sort()).toEqual([1, 2])
+    vi.unstubAllGlobals()
+  })
+
+  it('does not mark anything when the whole list fits on screen without scrolling', () => {
+    mockSettings.autoMarkRead = 'on' as any
+    const observers = captureObservers()
+    swrInfiniteReturn = endOfListData()
+    renderArticleList()
+
+    showListEnd(observers) // scrollY is 0
+
+    expect(unreadFlags()).toEqual(['1', '1', '0'])
+    expect(trackRead).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('tapping "all caught up" saves everything as read before reloading the list', async () => {
+    vi.useFakeTimers()
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      mockSettings.autoMarkRead = 'on' as any
+      const mutate = vi.fn(() => Promise.resolve())
+      swrInfiniteReturn = endOfListData(mutate)
+      renderArticleList()
+
+      fireEvent.click(screen.getByRole('button', { name: /all caught up/i }))
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+
+      expect(markSeenOnServer).toHaveBeenCalledWith([1, 2])
+      expect(mutate).toHaveBeenCalled()
+      expect(vi.mocked(markSeenOnServer).mock.invocationCallOrder[0])
+        .toBeLessThan(mutate.mock.invocationCallOrder[0])
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+    } finally {
+      scrollTo.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('does not show mascot when article list is empty', () => {

@@ -47,7 +47,7 @@ export function CaughtUp({ mascot, onRefresh }: CaughtUpProps) {
       onClick={() => { void handleClick() }}
       aria-label={`${t('articles.allCaughtUp')} ${t('articles.tapToRefresh')}`}
       aria-busy={playing}
-      className="group flex flex-col items-center pt-8 pb-4 px-8 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent/40 select-none"
+      className="group flex flex-col items-center pt-4 pb-4 px-8 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent/40 select-none"
     >
       <div className="relative">
         {playing && (
