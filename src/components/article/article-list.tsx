@@ -42,6 +42,8 @@ const PAGE_SIZE = 20
 
 /** How often (ms) to flush the batch of read article IDs to the server */
 const BATCH_FLUSH_INTERVAL = 1500
+/** How much of the end-of-list block must be on screen to count as "reached the end" */
+const END_VISIBLE_RATIO = 0.9
 
 export interface ArticlesPageFilters {
   feedId?: number
@@ -351,17 +353,6 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
     apiPost(`/api/articles/${articleId}/read`).catch(() => {})
   }, [markRead])
 
-  // fork: tapping "You're all caught up" starts the list over — back to the
-  // top, a fresh first page (read articles leave unread views, new ones and
-  // a new "For you" ranking come in) and fresh unread counts in the sidebar.
-  const refreshFromTop = useCallback(async () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-    setAutoReadIds(new Set())
-    await setSize(1)
-    await mutate()
-    void globalMutate((key: unknown) => typeof key === 'string' && key.startsWith('/api/feeds'))
-  }, [setSize, mutate, globalMutate])
-
   // Stable ref so the observer callback always sees the latest markRead
   const markReadRef = useRef(markRead)
   markReadRef.current = markRead
@@ -369,6 +360,78 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
   const isAutoMarkEnabled = autoMarkRead === 'on'
   const isTouchDevice = useIsTouchDevice()
   const listRef = useRef<HTMLElement>(null)
+
+  // ---------------------------------------------------------------------------
+  // fork: end of the list without the full-screen scroll spacer
+  //
+  // "You're all caught up" follows the last article directly, so the last
+  // screenful can no longer scroll past the header. Instead, reaching the end
+  // by scrolling marks every unread article above it as read, and so does
+  // tapping it (short lists never scroll at all).
+  // ---------------------------------------------------------------------------
+  const markAllLoadedRead = useCallback(() => {
+    listRef.current
+      ?.querySelectorAll<HTMLElement>('[data-article-id][data-article-unread="1"]')
+      .forEach(el => {
+        const articleId = Number(el.dataset.articleId)
+        if (articleId) markReadRef.current(articleId)
+      })
+  }, [])
+
+  // Only a scroll by the reader counts as reaching the end: disarmed while
+  // "refresh from top" scrolls back up, armed again once the list is at the top.
+  const endArmedRef = useRef(true)
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.scrollY <= 0) endArmedRef.current = true
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const endObserverRef = useRef<IntersectionObserver | null>(null)
+  const endCallbackRef = useCallback((node: HTMLDivElement | null) => {
+    endObserverRef.current?.disconnect()
+    endObserverRef.current = null
+    if (!node) return
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) {
+          // scrollY > 0: a list that fits on screen shows the end right away,
+          // which must not mark articles nobody has looked at yet
+          if (entry.intersectionRatio >= END_VISIBLE_RATIO && window.scrollY > 0 && endArmedRef.current) {
+            markAllLoadedRead()
+          }
+        }
+      },
+      { threshold: [END_VISIBLE_RATIO] },
+    )
+    observer.observe(node)
+    endObserverRef.current = observer
+  }, [markAllLoadedRead])
+
+  // fork: tapping "You're all caught up" starts the list over — back to the
+  // top, a fresh first page (read articles leave unread views, new ones and
+  // a new "For you" ranking come in) and fresh unread counts in the sidebar.
+  // Everything above counts as read first, and those marks must reach the
+  // server before the reload, or the articles come straight back as unread.
+  const refreshFromTop = useCallback(async () => {
+    markAllLoadedRead()
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current)
+      flushTimerRef.current = null
+    }
+    const pending = [...batchQueue.current]
+    batchQueue.current.clear()
+    endArmedRef.current = false
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setAutoReadIds(new Set())
+    if (pending.length > 0) await markSeenOnServer(pending)
+    await setSize(1)
+    await mutate()
+    if (window.scrollY <= 0) endArmedRef.current = true
+    void globalMutate((key: unknown) => typeof key === 'string' && key.startsWith('/api/feeds'))
+  }, [markAllLoadedRead, setSize, mutate, globalMutate])
 
   // Create the IntersectionObserver once when auto-mark is enabled.
   // The observer instance is kept stable — new article nodes from infinite
@@ -600,16 +663,20 @@ export const ArticleList = forwardRef<ArticleListHandle, object>(function Articl
         </div>
       )}
 
-      {/* Scroll spacer: ensures the last article can scroll past the header for auto-mark-read */}
       {!hasMore && articles.length > 0 && isAutoMarkEnabled && !isCollectionView && (
-        <div
-          className="flex flex-col items-center justify-end select-none"
-          style={{ minHeight: 'calc(100vh - var(--header-height))' }}
-        >
-          {settings.mascot !== 'off' && (
+        settings.mascot === 'off' ? (
+          // Scroll spacer: ensures the last article can scroll past the header for auto-mark-read
+          <div
+            className="select-none"
+            data-testid="list-end-spacer"
+            style={{ minHeight: 'calc(100vh - var(--header-height))' }}
+          />
+        ) : (
+          // fork: right after the last article; reaching it marks the rest read
+          <div ref={endCallbackRef} className="flex flex-col items-center pb-8 select-none" data-testid="list-end">
             <CaughtUp mascot={settings.mascot} onRefresh={refreshFromTop} />
-          )}
-        </div>
+          </div>
+        )
       )}
 
       <ArticleOverlay articleUrl={overlayUrl} onClose={() => {
